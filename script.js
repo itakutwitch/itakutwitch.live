@@ -34,7 +34,7 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
     });
   }, { threshold: .12 });
 
-  document.querySelectorAll('.section, .video-card, .info-card, .run-card, .cast-card').forEach(el => {
+  document.querySelectorAll('.section, .video-card, .info-card, .run-card, .cast-card, .support-card').forEach(el => {
     el.classList.add('reveal');
     reveal.observe(el);
   });

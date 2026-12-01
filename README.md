@@ -14,5 +14,6 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - **Vidéo à la une** : dans `index.html`, section `#videos`, remplacer l'identifiant `JE6RVfvJtSA` (2 endroits : l'iframe et le lien « Voir sur YouTube »).
 - **Planning** : section `#stream` d'`index.html` (+ mentions « 20h – 00h » dans le hero et dans `og-image.jpg`).
 - **Nouveau speedrun** : copier un bloc `<article class="run-card">` dans `speedrun.html`, image en `.webp` dans `ressources/speedruns/`.
-- **Ko-fi / Discord** : section `#soutenir` d'`index.html` (animation : `ressources/kofi.webp`) et liste `#reseaux`.
+- **Ko-fi** : section `#soutenir` d'`index.html` (animation : `ressources/kofi.webp`) et liste `#reseaux`.
+- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=3` dans les deux pages pour forcer le rechargement chez les visiteurs.
 - **Nouveau cast** : copier un bloc `<article class="cast-card">` dans `speedrun.html`.
