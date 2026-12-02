@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -122,11 +122,11 @@
             <button class="cr-small" type="button" id="cr-reset">RESET (R)</button>
             <button class="cr-small" type="button" id="cr-mute" aria-pressed="false">SON : ON</button>
           </div>
-          <button class="cr-clear-golds" type="button" id="cr-clear-golds">Effacer les golds de ce profil</button>
+          <button class="cr-clear-golds" type="button" id="cr-clear-golds">Effacer PB et golds de ce profil</button>
           <div class="cr-skins" aria-label="Skin de la chouette">
             <span class="cr-skins-label">SKIN</span>
-            <button type="button" class="cr-skin" data-skin="default"><img src="ressources/jeu/owl-17.png" alt="" width="17" height="17">Effraie</button>
-            <button type="button" class="cr-skin" data-skin="blue"><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17">Effraie bleue<b class="cr-lock" aria-hidden="true">🔒</b></button>
+            <button type="button" class="cr-skin" data-skin="default"><img src="ressources/jeu/owl-17.png" alt="" width="17" height="17"><span class="cr-skin-name">Effraie</span></button>
+            <button type="button" class="cr-skin is-locked" data-skin="blue"><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17"><span class="cr-skin-name">???</span><b class="cr-lock" aria-hidden="true">🔒</b></button>
           </div>
           <p class="cr-skin-hint" id="cr-skin-hint"></p>
         </aside>
@@ -142,9 +142,9 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=14"></script>
-  <script src="engine.js?v=14"></script>
-  <script src="game.js?v=14"></script>
-  <script src="player.js?v=14"></script>
+  <script src="script.js?v=15"></script>
+  <script src="engine.js?v=15"></script>
+  <script src="game.js?v=15"></script>
+  <script src="player.js?v=15"></script>
 </body>
 </html>

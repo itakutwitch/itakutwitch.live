@@ -12,8 +12,8 @@
   ctx.imageSmoothingEnabled = false;
   const STORE_KEY = 'chouette-run-v2';
 
-  // ⚙️ Temps à battre pour débloquer l'effraie bleue (en secondes). 120 = 2:00.
-  const SKIN_UNLOCK_TIME = 120;
+  // ⚙️ Temps à battre pour débloquer le skin secret (en secondes). 50 = 0:50.
+  const SKIN_UNLOCK_TIME = 50;
 
   // ---------- Images ----------
   const img = src => { const i = new Image(); i.src = src; return i; };
@@ -126,20 +126,21 @@
   });
   renderProfiles();
 
-  // effacer les golds (meilleurs segments) du profil actif, avec confirmation
+  // effacer le PB et les golds (meilleurs segments) du profil actif, avec confirmation
   const clearBtn = document.querySelector('#cr-clear-golds');
   let clearArmed = null;
-  const clearLabel = () => `Effacer les golds de ${save.name}`;
+  const clearLabel = () => `Effacer PB et golds de ${save.name}`;
   function disarmClear() { clearTimeout(clearArmed); clearArmed = null; clearBtn.classList.remove('is-armed'); clearBtn.textContent = clearLabel(); }
   clearBtn.addEventListener('click', () => {
-    if (!save.golds.some(g => g != null)) { clearBtn.textContent = 'Aucun gold à effacer'; clearTimeout(clearArmed); clearArmed = setTimeout(disarmClear, 1600); return; }
+    if (!save.pb && !save.golds.some(g => g != null)) { clearBtn.textContent = 'Rien à effacer'; clearTimeout(clearArmed); clearArmed = setTimeout(disarmClear, 1600); return; }
     if (!clearBtn.classList.contains('is-armed')) {
-      clearBtn.classList.add('is-armed'); clearBtn.textContent = 'Confirmer : effacer les golds ?';
+      clearBtn.classList.add('is-armed'); clearBtn.textContent = 'Confirmer : effacer PB et golds ?';
       clearTimeout(clearArmed); clearArmed = setTimeout(disarmClear, 3000); return;
     }
-    save.golds = [null, null, null]; persist();
+    save.golds = [null, null, null]; save.pb = null; persist();
+    if (state !== 'play') ref = null;
     ui.splits.forEach(el => (el.dataset.gold = '0'));
-    disarmClear(); clearBtn.textContent = 'Golds effacés ✓';
+    disarmClear(); clearBtn.textContent = 'PB et golds effacés ✓';
     clearArmed = setTimeout(disarmClear, 1600);
     renderSplits(); canvas.focus();
   });
@@ -156,13 +157,14 @@
       b.classList.toggle('is-locked', !open);
       b.classList.toggle('is-active', open && save.skin === k);
       b.setAttribute('aria-pressed', String(open && save.skin === k));
-      b.title = open ? SKINS[k].name : `Verrouillé : finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")}`;
+      b.querySelector('.cr-skin-name').textContent = open ? SKINS[k].name : '???';
+      b.title = open ? SKINS[k].name : `Skin secret : finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")}`;
     });
     const dc = document.querySelector('#cr-dash-color');
     if (dc) { const blue = skinOf() === SKINS.blue; dc.textContent = blue ? 'grise' : 'bleue'; dc.style.color = blue ? '#B9BEC8' : ''; }
     skinHint.textContent = save.unlocked.includes('blue')
-      ? 'Effraie bleue débloquée ✓'
-      : `🔒 Finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")} pour débloquer l'effraie bleue.`;
+      ? 'Skin secret débloqué ✓'
+      : `🔒 Finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")} pour débloquer un skin secret.`;
   }
   skinBtns.forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.skin;

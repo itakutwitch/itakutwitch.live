@@ -9,8 +9,8 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - `jeu.html` : Chouette Run, jeu de plateforme die & retry (3 niveaux × 5 écrans)
   - `engine.js` : physique et écrans (les 9 écrans sont dessinés avec `r.fill(...)` en haut du fichier ; `#` mur, `^ v` pics, `o` cristal, `c` plateforme fragile, `S` ressort, `F` drapeau, `P` départ, `< >` pics muraux ; dans le ciel, `exitRows` fixe la porte de sortie)
   - `game.js` : rendu, commandes clavier/tactiles, chrono et splits
-  - 2 profils de sauvegarde (PB, splits, segments en or), renommables avec ✎, golds effaçables par profil (bouton sous le chrono, avec confirmation) ; stockés dans le navigateur sous `chouette-run-profiles`
-  - Skin « Effraie bleue » débloqué (par profil) en finissant sous `SKIN_UNLOCK_TIME` secondes : réglage en haut de `game.js` (120 = 2:00 pour l'instant)
+  - 2 profils de sauvegarde (PB, splits, segments en or), renommables avec ✎, PB + golds effaçables par profil (bouton sous le chrono, avec confirmation) ; stockés dans le navigateur sous `chouette-run-profiles`
+  - Skin secret « Effraie bleue » (nom caché tant qu'il est verrouillé), débloqué par profil en finissant sous `SKIN_UNLOCK_TIME` secondes : réglage en haut de `game.js` (50 = 0:50)
   - Techniques : super (dash → puis saut au sol) et hyper (dash ↘ puis saut au sol) ; réglages `superH`, `hyperMult`, `hyperJumpMult`, `superWindow` en haut d'`engine.js`
 - `style.css` : design responsive
 - `script.js` : menu mobile + animations d'apparition
@@ -25,5 +25,5 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - **Nouveau speedrun** : copier un bloc `<article class="run-card">` dans `speedrun.html`, image en `.webp` dans `ressources/speedruns/`.
 - **Ko-fi** : section `#soutenir` d'`index.html` (animation : `ressources/kofi.webp`) et liste `#reseaux`.
 - **Musique** : déposer les .mp3 dans `ressources/musique/` puis les ajouter dans la liste `PLAYLIST` en haut de `player.js` (titre, artiste, chemin). Uniquement de la musique que tu as le droit de diffuser. « Nuit de pixels » est une démo originale, libre à toi de la garder ou de la retirer.
-- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=14` dans les deux pages pour forcer le rechargement chez les visiteurs.
+- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=15` dans les deux pages pour forcer le rechargement chez les visiteurs.
 - **Nouveau cast** : copier un bloc `<article class="cast-card">` dans `speedrun.html`.
