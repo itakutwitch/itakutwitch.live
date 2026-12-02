@@ -1,0 +1,294 @@
+/* =========================================================
+   CHOUETTE RUN — moteur de plateforme (sans DOM)
+   Physique façon Celeste : saut variable, coyote time,
+   glissade + saut mural, dash 8 directions.
+   Utilisé par game.js (rendu) et par le solveur de test.
+   ========================================================= */
+(function (root) {
+  const T = 16, COLS = 30, ROWS = 17, W = COLS * T, H = ROWS * T;
+  const DT = 1 / 60;
+  const P = {
+    w: 10, h: 13,
+    maxRun: 180, runAccel: 2000, airAccel: 1300, overAccel: 500,
+    gravity: 1800, halfGravThreshold: 80, maxFall: 320, wallSlideMax: 100,
+    jumpSpeed: -210, jumpHBoost: 40, varJumpTime: .2, coyote: .1, buffer: .1,
+    wallJumpH: 240, wallJumpForce: .14, wallCheck: 3,
+    dashSpeed: 480, dashTime: .15, dashEnd: 240,
+    springSpeed: -330, springTime: .2,
+    crumbleDelay: .45, crumbleRespawn: 2.2, crystalRespawn: 2.5,
+  };
+
+  // ---------- Écrans ----------
+  function build(name, level, sky, fn) {
+    const g = Array.from({ length: ROWS }, () => Array(COLS).fill('.'));
+    const r = {
+      fill(ch, x0, y0, x1, y1) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = ch; },
+      set(ch, x, y) { g[y][x] = ch; },
+    };
+    fn(r);
+    const room = { name, level, sky, grid: g.map(row => row.join('')), spawn: null, crystals: [], crumbles: [], springs: [], spikes: [], flag: null };
+    g.forEach((row, y) => row.forEach((ch, x) => {
+      if (ch === 'P') { room.spawn = { x: x * T + (T - P.w) / 2, y: (y + 1) * T - P.h }; g[y][x] = '.'; }
+      else if (ch === 'o') room.crystals.push({ x, y });
+      else if (ch === 'c') room.crumbles.push({ x, y });
+      else if (ch === 'S') room.springs.push({ x, y });
+      else if (ch === 'F') room.flag = { x, y };
+      else if ('^v<>'.includes(ch)) room.spikes.push({ x, y, ch });
+    }));
+    room.grid = g.map(row => row.join(''));
+    return room;
+  }
+
+  const ROOMS = [
+    // ===== NIVEAU 1 · FORÊT =====
+    build('1·1', 0, false, r => {
+      r.fill('#', 0, 0, 29, 0); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 0, 29, 7);
+      r.fill('#', 0, 14, 8, 16); r.fill('#', 12, 14, 17, 16); r.fill('#', 22, 12, 29, 16);
+      r.fill('#', 15, 12, 15, 13);
+      r.set('^', 6, 13);
+      r.set('P', 2, 13);
+    }),
+    build('1·2', 0, false, r => {
+      r.fill('#', 0, 0, 29, 0); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 4, 29, 16);
+      r.fill('#', 0, 14, 12, 16);
+      r.fill('#', 8, 4, 8, 12);
+      r.fill('#', 13, 4, 14, 16); r.fill('#', 13, 4, 16, 4);
+      r.fill('#', 21, 5, 23, 5); r.fill('#', 26, 4, 29, 4);
+      r.fill('#', 15, 15, 29, 16); r.fill('^', 15, 14, 28, 14);
+      r.set('P', 2, 13);
+    }),
+    build('1·3', 0, false, r => {
+      r.fill('#', 0, 0, 29, 0); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 0, 29, 6);
+      r.fill('#', 0, 12, 7, 16); r.fill('#', 17, 12, 20, 16); r.fill('#', 27, 10, 29, 16);
+      r.set('o', 23, 7);
+      r.set('P', 2, 11);
+    }),
+    // ===== NIVEAU 2 · VIEUX CLOCHER =====
+    build('2·1', 1, false, r => {
+      r.fill('#', 0, 0, 29, 0); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 0, 29, 5);
+      r.fill('#', 0, 16, 29, 16); r.fill('^', 4, 15, 24, 15);
+      r.fill('#', 0, 12, 3, 16);
+      r.fill('c', 6, 12, 7, 12); r.fill('c', 11, 12, 12, 12); r.fill('c', 16, 11, 17, 11); r.fill('c', 21, 10, 22, 10);
+      r.fill('#', 25, 9, 29, 16);
+      r.set('P', 1, 11);
+    }),
+    build('2·2', 1, false, r => {
+      r.fill('#', 0, 0, 20, 0); r.fill('#', 27, 0, 29, 0); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 0, 29, 16);
+      r.fill('#', 0, 16, 29, 16); r.fill('^', 7, 15, 28, 15);
+      r.fill('#', 1, 14, 6, 15);
+      r.fill('#', 10, 11, 14, 11); r.fill('#', 18, 8, 22, 8); r.fill('#', 12, 5, 15, 5); r.fill('#', 20, 3, 26, 3);
+      r.set('o', 17, 3);
+      r.set('P', 2, 13);
+    }),
+    build('2·3', 1, false, r => {
+      r.fill('#', 0, 0, 29, 16); r.fill('.', 1, 5, 28, 11); r.fill('.', 29, 6, 29, 10);
+      r.fill('^', 6, 11, 25, 11); r.fill('v', 6, 5, 25, 5);
+      r.set('o', 11, 8); r.set('o', 16, 8); r.set('o', 21, 8);
+      r.set('P', 2, 11);
+    }),
+    // ===== NIVEAU 3 · CIEL ÉTOILÉ =====
+    build('3·1', 2, true, r => {
+      r.fill('#', 0, 12, 4, 12);
+      r.fill('#', 7, 13, 9, 13); r.set('S', 8, 12);
+      r.fill('#', 13, 6, 17, 6);
+      r.fill('#', 22, 9, 25, 9);
+      r.fill('#', 27, 7, 29, 7);
+      r.set('P', 2, 11);
+    }),
+    build('3·2', 2, true, r => {
+      r.fill('#', 0, 14, 9, 14);
+      r.fill('#', 5, 3, 6, 12); r.fill('#', 10, 3, 11, 16);
+      r.fill('#', 15, 6, 18, 6);
+      r.set('o', 21, 4);
+      r.fill('#', 24, 5, 29, 5);
+      r.set('P', 2, 13);
+    }),
+    build('3·3', 2, true, r => {
+      r.fill('#', 0, 13, 3, 13);
+      r.set('o', 8, 10); r.set('o', 14, 8);
+      r.fill('#', 9, 15, 15, 15); r.fill('^', 9, 14, 15, 14);
+      r.fill('#', 18, 13, 20, 13); r.set('S', 19, 12);
+      r.fill('#', 23, 4, 27, 4); r.set('F', 25, 3);
+      r.set('P', 1, 12);
+    }),
+  ];
+  ROOMS[4].exitTop = true; // 2·2 : on sort par le haut du clocher
+  ROOMS[8].closedRight = true; // 3·3 : écran final, on ne sort qu'en touchant le drapeau
+  const LEVELS = ['Forêt', 'Vieux clocher', 'Ciel étoilé'];
+  const SPLIT_AFTER = [2, 5, 8]; // index des écrans qui terminent un niveau
+
+  // ---------- État d'un écran (cristaux, plateformes fragiles) ----------
+  function roomState(room) {
+    return {
+      crystals: room.crystals.map(c => ({ ...c, timer: 0 })),
+      crumbles: room.crumbles.map(c => ({ ...c, state: 'idle', timer: 0 })),
+    };
+  }
+
+  function newPlayer(room) {
+    return {
+      x: room.spawn.x, y: room.spawn.y, vx: 0, vy: 0, rx: 0, ry: 0,
+      onGround: true, dashes: 1, dashTimer: 0, dashDir: { x: 0, y: 0 },
+      varJumpTimer: 0, varJumpSpeed: 0, coyote: 0, jumpBuffer: 0, launch: 0,
+      forceTimer: 0, forceDir: 0, facing: 1, wallSlide: 0,
+      dead: false, exited: false, finished: false, events: [],
+    };
+  }
+
+  // ---------- Collisions ----------
+  function crumbleAt(rs, tx, ty) { return rs.crumbles.find(c => c.x === tx && c.y === ty); }
+  function solidTile(room, rs, tx, ty) {
+    if (tx < 0) return true;
+    if (tx >= COLS) return !!room.closedRight;
+    if (ty < 0 || ty >= ROWS) return false;
+    const ch = room.grid[ty][tx];
+    if (ch === '#') return true;
+    if (ch === 'c') { const c = crumbleAt(rs, tx, ty); return !c || c.state !== 'gone'; }
+    return false;
+  }
+  function collides(room, rs, x, y, w, h) {
+    const x0 = Math.floor(x / T), x1 = Math.floor((x + w - 1) / T);
+    const y0 = Math.floor(y / T), y1 = Math.floor((y + h - 1) / T);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (solidTile(room, rs, tx, ty)) return true;
+    return false;
+  }
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  function spikeBox(s) {
+    const x = s.x * T, y = s.y * T;
+    if (s.ch === '^') return { x: x + 2, y: y + 9, w: 12, h: 7 };
+    if (s.ch === 'v') return { x: x + 2, y, w: 12, h: 7 };
+    if (s.ch === '>') return { x, y: y + 2, w: 7, h: 12 };
+    return { x: x + 9, y: y + 2, w: 7, h: 12 };
+  }
+
+  const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
+
+  // ---------- Un pas de simulation (1/60 s) ----------
+  // input : { left, right, up, down, jump, jumpPressed, dashPressed }
+  function step(room, rs, p, input) {
+    p.events.length = 0;
+    if (p.dead || p.exited || p.finished) return;
+    const box = () => ({ x: p.x, y: p.y, w: P.w, h: P.h });
+    let dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (dir) p.facing = dir;
+
+    // timers d'écran
+    for (const c of rs.crystals) if (c.timer > 0) c.timer -= DT;
+    for (const c of rs.crumbles) {
+      if (c.state === 'shaking') { c.timer -= DT; if (c.timer <= 0) { c.state = 'gone'; c.timer = P.crumbleRespawn; } }
+      else if (c.state === 'gone') { c.timer -= DT; if (c.timer <= 0 && !overlap(box(), { x: c.x * T, y: c.y * T, w: T, h: T })) c.state = 'idle'; }
+    }
+
+    // timers joueur
+    if (p.onGround) { p.coyote = P.coyote; if (p.dashTimer <= 0 && p.dashes < 1) { p.dashes = 1; p.events.push('refill'); } }
+    else p.coyote -= DT;
+    p.jumpBuffer = input.jumpPressed ? P.buffer : p.jumpBuffer - DT;
+
+    // dash
+    if (input.dashPressed && p.dashes > 0) {
+      let dx = dir, dy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+      if (!dx && !dy) dx = p.facing;
+      const n = Math.hypot(dx, dy);
+      p.dashDir = { x: dx / n, y: dy / n };
+      p.dashes--; p.dashTimer = P.dashTime; p.varJumpTimer = 0; p.launch = 0; p.forceTimer = 0;
+      p.events.push('dash');
+    }
+
+    if (p.dashTimer > 0) {
+      p.dashTimer -= DT;
+      p.vx = p.dashDir.x * P.dashSpeed; p.vy = p.dashDir.y * P.dashSpeed;
+      if (p.dashTimer <= 0) { p.vx = p.dashDir.x * P.dashEnd; p.vy = p.dashDir.y * P.dashEnd; }
+      // saut pendant un dash au sol : conserve l'élan (petit « super »)
+      if (p.jumpBuffer > 0 && p.coyote > 0 && p.dashDir.y >= 0) {
+        p.dashTimer = 0; p.vy = P.jumpSpeed; p.varJumpSpeed = P.jumpSpeed; p.varJumpTimer = P.varJumpTime;
+        p.vx = p.dashDir.x ? Math.sign(p.dashDir.x) * 300 : p.vx; p.jumpBuffer = 0; p.coyote = 0; p.events.push('jump');
+      }
+    } else {
+      if (p.forceTimer > 0) { p.forceTimer -= DT; dir = p.forceDir; }
+      // horizontal
+      const target = dir * P.maxRun;
+      let accel = p.onGround ? P.runAccel : P.airAccel;
+      if (Math.abs(p.vx) > P.maxRun && Math.sign(p.vx) === dir) accel = P.overAccel;
+      p.vx = approach(p.vx, target, accel * DT);
+      // vertical
+      const wallDirPush = dir && !p.onGround && p.vy > 0 && collides(room, rs, p.x + dir, p.y, P.w, P.h) ? dir : 0;
+      p.wallSlide = wallDirPush;
+      const maxFall = wallDirPush ? P.wallSlideMax : P.maxFall;
+      let grav = P.gravity;
+      if (input.jump && Math.abs(p.vy) < P.halfGravThreshold) grav *= .5;
+      if (p.vy > maxFall) p.vy = approach(p.vy, maxFall, grav * DT); else p.vy = Math.min(p.vy + grav * DT, maxFall);
+      if (p.launch > 0) { p.launch -= DT; p.vy = Math.min(p.vy, P.springSpeed); }
+      else if (p.varJumpTimer > 0) {
+        if (input.jump) { p.vy = Math.min(p.vy, p.varJumpSpeed); p.varJumpTimer -= DT; } else p.varJumpTimer = 0;
+      }
+      // sauts
+      if (p.jumpBuffer > 0) {
+        if (p.coyote > 0) {
+          p.vy = P.jumpSpeed; p.varJumpSpeed = P.jumpSpeed; p.varJumpTimer = P.varJumpTime;
+          p.vx += dir * P.jumpHBoost; p.coyote = 0; p.jumpBuffer = 0; p.onGround = false; p.events.push('jump');
+        } else {
+          let wd = 0;
+          if (collides(room, rs, p.x + P.wallCheck, p.y, P.w, P.h)) wd = 1;
+          else if (collides(room, rs, p.x - P.wallCheck, p.y, P.w, P.h)) wd = -1;
+          if (wd) {
+            p.vx = -wd * P.wallJumpH; p.vy = P.jumpSpeed; p.varJumpSpeed = P.jumpSpeed; p.varJumpTimer = P.varJumpTime;
+            p.forceTimer = P.wallJumpForce; p.forceDir = -wd; p.facing = -wd; p.jumpBuffer = 0; p.events.push('walljump');
+          }
+        }
+      }
+    }
+
+    // déplacement pixel par pixel
+    p.rx += p.vx * DT; let mx = Math.round(p.rx); p.rx -= mx;
+    const sx = Math.sign(mx);
+    while (mx) {
+      if (collides(room, rs, p.x + sx, p.y, P.w, P.h)) { p.vx = 0; p.rx = 0; if (p.dashTimer > 0 && !p.dashDir.y) p.dashTimer = 0; break; }
+      p.x += sx; mx -= sx;
+    }
+    p.ry += p.vy * DT; let my = Math.round(p.ry); p.ry -= my;
+    const sy = Math.sign(my);
+    const wasGround = p.onGround;
+    while (my) {
+      if (collides(room, rs, p.x, p.y + sy, P.w, P.h)) {
+        if (sy > 0 && p.vy > 60 && !wasGround) p.events.push('land');
+        p.vy = 0; p.ry = 0; if (sy < 0) p.varJumpTimer = 0;
+        if (p.dashTimer > 0 && p.dashDir.y) p.dashTimer = 0;
+        break;
+      }
+      p.y += sy; my -= sy;
+    }
+    p.onGround = p.vy >= 0 && collides(room, rs, p.x, p.y + 1, P.w, P.h);
+
+    // plateformes fragiles touchées
+    if (p.onGround) {
+      const ty = Math.floor((p.y + P.h) / T);
+      for (let tx = Math.floor(p.x / T); tx <= Math.floor((p.x + P.w - 1) / T); tx++) {
+        const c = crumbleAt(rs, tx, ty);
+        if (c && c.state === 'idle') { c.state = 'shaking'; c.timer = P.crumbleDelay; p.events.push('crumble'); }
+      }
+    }
+
+    const b = box();
+    // ressorts
+    for (const s of room.springs) {
+      if (p.vy >= 0 && overlap(b, { x: s.x * T + 2, y: s.y * T + 8, w: 12, h: 8 })) {
+        p.vy = P.springSpeed; p.launch = P.springTime; p.dashTimer = 0; p.varJumpTimer = 0; p.onGround = false;
+        p.dashes = 1; p.events.push('spring');
+      }
+    }
+    // cristaux
+    for (const c of rs.crystals) {
+      if (c.timer <= 0 && p.dashes < 1 && overlap(b, { x: c.x * T + 2, y: c.y * T + 2, w: 12, h: 12 })) {
+        p.dashes = 1; c.timer = P.crystalRespawn; p.events.push('crystal');
+      }
+    }
+    // pics et chute
+    for (const s of room.spikes) if (overlap(b, spikeBox(s))) { p.dead = true; p.events.push('die'); return; }
+    if (p.y > H + 8) { p.dead = true; p.events.push('die'); return; }
+    // drapeau, sorties
+    if (room.flag && overlap(b, { x: room.flag.x * T, y: room.flag.y * T, w: T, h: T })) { p.finished = true; p.events.push('finish'); return; }
+    if ((!room.closedRight && p.x + P.w / 2 > W) || (room.exitTop && p.y + P.h < 0)) { p.exited = true; p.events.push('exit'); }
+  }
+
+  root.ChouetteEngine = { T, COLS, ROWS, W, H, DT, P, ROOMS, LEVELS, SPLIT_AFTER, roomState, newPlayer, step, collides, spikeBox };
+})(typeof window !== 'undefined' ? window : globalThis);

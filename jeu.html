@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Chouette Run : le mini-jeu speedrun d'iTaKu. Fais voler la chouette à travers 3 zones et bats ton PB.">
-  <title>Chouette Run — le mini-jeu d'iTaKu</title>
+  <meta name="description" content="Chouette Run : le jeu de plateforme die &amp; retry d'iTaKu. 3 niveaux, chrono et splits : bats ton PB.">
+  <title>Chouette Run — le jeu de plateforme d'iTaKu</title>
   <meta name="theme-color" content="#0B1018">
   <meta property="og:site_name" content="iTaKuTwitch">
-  <meta property="og:title" content="Chouette Run — le mini-jeu speedrun d'iTaKu">
-  <meta property="og:description" content="Fais voler la chouette à travers 3 zones, chrono et splits façon LiveSplit. Tu bats mon temps ?">
+  <meta property="og:title" content="Chouette Run — le jeu de plateforme d'iTaKu">
+  <meta property="og:description" content="Plateforme die &amp; retry façon Celeste avec la chouette : 3 niveaux, chrono et splits. Tu bats mon temps ?">
   <meta property="og:url" content="https://itakutwitch.live/jeu.html">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fr_FR">
@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -50,27 +50,31 @@
 
   <main>
     <section class="section game-section">
-      <div class="section-label">MINI-JEU / SPEEDRUN</div>
+      <div class="section-label">MINI-JEU / PLATEFORME · DIE &amp; RETRY</div>
       <div class="section-heading">
         <h2>Chouette<br><span>Run.</span></h2>
         <p>
-          Fais voler la chouette à travers la forêt, le vieux clocher et le ciel étoilé.
-          Le parcours est le même pour tout le monde : à toi d'optimiser ta route et de battre ton PB.
+          Un jeu de plateforme die &amp; retry : saute, glisse sur les murs et dashe à travers la forêt,
+          le vieux clocher et le ciel étoilé. Tu meurs ? Tu repars aussitôt. Le chrono, lui, ne s'arrête pas.
         </p>
       </div>
 
       <div class="cr-layout">
         <div class="cr-frame">
-          <canvas id="cr-canvas" tabindex="0" aria-label="Chouette Run : appuie sur Espace ou touche l'écran pour voler"></canvas>
+          <canvas id="cr-canvas" tabindex="0" aria-label="Chouette Run, jeu de plateforme"></canvas>
 
           <div class="cr-overlay" id="cr-title">
-            <span class="cr-kicker"><i></i> APPUIE POUR DÉMARRER LE CHRONO</span>
+            <span class="cr-kicker"><i></i> APPUIE SUR UNE TOUCHE POUR DÉMARRER LE CHRONO</span>
             <strong>CHOUETTE RUN</strong>
-            <p><b>Espace</b>, <b>↑</b> ou <b>toucher l'écran</b> : battre des ailes<br>
-               <b>Maintenir</b> : planer · Les <span class="cr-ring-ico">◎</span> donnent un coup de vent</p>
+            <ul class="cr-keys">
+              <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> courir</li>
+              <li><kbd>Espace</kbd> / <kbd>C</kbd> sauter · contre un mur : saut mural</li>
+              <li><kbd>X</kbd> / <kbd>Maj</kbd> dash, dans 8 directions avec les flèches</li>
+            </ul>
+            <p>La chouette devient <b class="cr-blue">bleue</b> quand le dash est utilisé : touche le sol ou un <span class="cr-ring-ico">◆</span> cristal pour le recharger.</p>
           </div>
 
-          <div class="cr-hover" id="cr-hover" hidden>Retour au checkpoint · appuie pour repartir</div>
+          <div class="cr-room" id="cr-room">1·1</div>
           <div class="cr-banner" id="cr-banner" aria-live="polite"></div>
 
           <div class="cr-overlay cr-done" id="cr-done" hidden>
@@ -84,6 +88,19 @@
           </div>
         </div>
 
+        <div class="cr-pad" aria-label="Commandes tactiles">
+          <div class="cr-dpad">
+            <button type="button" data-act="up" aria-label="Haut">▲</button>
+            <button type="button" data-act="left" aria-label="Gauche">◀</button>
+            <button type="button" data-act="right" aria-label="Droite">▶</button>
+            <button type="button" data-act="down" aria-label="Bas">▼</button>
+          </div>
+          <div class="cr-ab">
+            <button type="button" data-act="dash" class="cr-dash">DASH</button>
+            <button type="button" data-act="jump" class="cr-jump">SAUT</button>
+          </div>
+        </div>
+
         <aside class="cr-splits" aria-label="Chrono et splits">
           <div class="cr-splits-head"><span class="cr-kicker"><i></i> SPLITS</span><span>PB</span></div>
           <div class="cr-split" data-gold="0"><span class="cr-split-name">1 · Forêt</span><span class="cr-split-delta"></span><span class="cr-split-time">—</span></div>
@@ -93,7 +110,7 @@
           <dl class="cr-stats">
             <div><dt>Record perso</dt><dd id="cr-pb">—</dd></div>
             <div><dt>Somme des meilleurs</dt><dd id="cr-sob">—</dd></div>
-            <div><dt>Chutes</dt><dd id="cr-deaths">0</dd></div>
+            <div><dt>Morts</dt><dd id="cr-deaths">0</dd></div>
           </dl>
           <div class="cr-buttons">
             <button class="cr-small" type="button" id="cr-reset">RESET (R)</button>
@@ -112,8 +129,9 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=8"></script>
-  <script src="game.js?v=8"></script>
-  <script src="player.js?v=8"></script>
+  <script src="script.js?v=9"></script>
+  <script src="engine.js?v=9"></script>
+  <script src="game.js?v=9"></script>
+  <script src="player.js?v=9"></script>
 </body>
 </html>
