@@ -469,3 +469,30 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--coral);outline-offs
 .support-content p{color:var(--muted);font-size:13px;line-height:1.7;margin:14px 0 26px;max-width:420px}
 @media(max-width:850px){.support-card{grid-template-columns:1fr}.support-art{min-height:230px}.support-content{padding:28px 24px}}
 @media(max-width:560px){.support-content .btn{width:100%}}
+
+/* ===== BANDEAU « ILS M'ONT FAIT CONFIANCE » ===== */
+/* Ajouter une orga : copier une ligne <li class="org"> (logo carré dans ressources/logos/),
+   4 fois en tout : chaque nom est répété deux fois dans chacune des deux listes. */
+.trust-band{position:relative;z-index:1;padding:20px 0 70px;border-top:1px solid rgba(143,179,232,.12)}
+.trust-title{display:flex;align-items:center;gap:10px;justify-content:center;font-size:10px;letter-spacing:2.5px;font-weight:900;color:var(--blue-700);margin:40px 0 28px}
+.trust-title span{width:7px;height:7px;background:var(--coral);display:inline-block}
+.trust-marquee{overflow:hidden;border-top:1px solid rgba(143,179,232,.13);border-bottom:1px solid rgba(143,179,232,.13);background:linear-gradient(90deg,#101A28,#17263B 50%,#101A28);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.trust-track{display:flex;width:max-content;animation:trust-scroll 60s linear infinite}
+.trust-marquee:hover .trust-track{animation-play-state:paused}
+.trust-set{display:flex;align-items:center;list-style:none;margin:0;padding:0}
+.org{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:16px;min-width:300px;height:100px;padding:0 40px;border-right:1px solid rgba(143,179,232,.10);transition:background .3s ease}
+.org:hover{background:rgba(143,179,232,.05)}
+.org-name{font-family:'Space Grotesk',Inter,sans-serif;font-weight:700;font-size:22px;letter-spacing:-.5px;color:var(--ice);white-space:nowrap}
+.org-event{font-size:10px;letter-spacing:1.5px;font-weight:800;text-transform:uppercase;color:var(--coral);white-space:nowrap}
+.org img{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none;border:2px solid rgba(143,179,232,.22);box-shadow:0 8px 22px rgba(0,0,0,.35);filter:saturate(.85);transition:.3s ease}
+.org:hover img{filter:none;border-color:var(--coral);transform:scale(1.06)}
+@keyframes trust-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(max-width:560px){.org{min-width:210px;height:96px;padding:0 28px}.org-name{font-size:18px}.trust-track{animation-duration:48s}}
+@media(prefers-reduced-motion:reduce){
+  .trust-track{width:auto;animation:none}
+  .trust-set{flex-wrap:wrap;justify-content:center;width:100%}
+  .trust-set[aria-hidden="true"]{display:none}
+  .trust-set .org:nth-child(n+5){display:none}
+  .trust-marquee{-webkit-mask-image:none;mask-image:none}
+}
