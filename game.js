@@ -16,8 +16,6 @@
   const SKIN_UNLOCK_TIME = 60;
   // ⚙️ Temps à battre pour débloquer la chouette en or (en secondes). 30 = 0:30.
   const SKIN_GOLD_TIME = 30;
-  // ⚙️ Temps à battre pour débloquer la chouette au ruban rose (en secondes). 300 = 5:00.
-  const SKIN_RIBBON_TIME = 300;
 
   // ⚙️ Pièce secrète du 1·1 (entrée : le mur à gauche du départ)
   const SECRET_NAME = 'iTaKuTwitch';
@@ -29,11 +27,10 @@
   const ready = i => i && i.complete && i.naturalWidth > 0; // image chargée et valide (pas « cassée »)
   const SKINS = {
     default: { name: 'Effraie', normal: img('ressources/jeu/owl-17.png'), nodash: img('ressources/jeu/owl-17-nodash.png') },
-    ribbon: { name: 'Chouette au ruban', the: 'La chouette au ruban', normal: img('ressources/jeu/owl-17-ribbon.png'), nodash: img('ressources/jeu/owl-17-ribbon-nodash.png') },
     blue: { name: 'Effraie bleue', the: "L'effraie bleue", normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png'), dashWord: 'grise', dashColor: '#B9BEC8' },
     gold: { name: 'Chouette en or', the: 'La chouette en or', normal: img('ressources/jeu/owl-17-gold.png'), nodash: img('ressources/jeu/owl-17-gold-nodash.png'), dashWord: 'terne', dashColor: '#B8A47E' },
   };
-  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) ? save.skin : 'default'];
+  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) && SKINS[save.skin] ? save.skin : 'default'];
 
   // ---------- Palettes par niveau ----------
   const PAL = [
@@ -112,7 +109,7 @@
     // reprise de l'ancienne sauvegarde (avant les profils) dans le profil 1
     try { const old = JSON.parse(localStorage.getItem(STORE_KEY)); if (old) Object.assign(store.profiles[0], { pb: old.pb || null, golds: old.golds || [null, null, null] }); } catch {}
   }
-  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; if (!pr.skin) pr.skin = 'default'; pr.controls = fixControls(pr.controls); });
+  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; pr.unlocked = pr.unlocked.filter(k => k !== 'ribbon'); if (!pr.skin || pr.skin === 'ribbon') pr.skin = 'default'; pr.controls = fixControls(pr.controls); });
   let save = store.profiles[store.active];
   const persist = () => { try { localStorage.setItem(PROFILES_KEY, JSON.stringify(store)); } catch {} };
   persist();
@@ -182,8 +179,8 @@
   // ---------- Skins ----------
   const skinBtns = [...document.querySelectorAll('.cr-skin')];
   const skinHint = document.querySelector('#cr-skin-hint');
-  const SKIN_TIMES = { ribbon: () => SKIN_RIBBON_TIME, blue: () => SKIN_UNLOCK_TIME, gold: () => SKIN_GOLD_TIME };
-  const SECRET_SKINS = ['ribbon', 'blue', 'gold']; // du plus facile au plus dur
+  const SKIN_TIMES = { blue: () => SKIN_UNLOCK_TIME, gold: () => SKIN_GOLD_TIME };
+  const SECRET_SKINS = ['blue', 'gold']; // du plus facile au plus dur
   const timeLabel = s => fmt(s).replace(/\.00$/, '');
   function renderSkins() {
     skinBtns.forEach(b => {
@@ -505,31 +502,27 @@
       if (now >= SECRET_MESSAGE.length) { dlg.typing = false; dlgEl.classList.remove('is-typing'); }
     }
   }
-  function enterSecret() {
-    room = E.SECRET; rs = E.roomState(room); p = E.newPlayer(room); p.facing = -1;
-    bgCache = renderStatic(room); trail = []; ui.room.textContent = '???';
-    showBanner('???'); sfx.crystal();
+  // le run (chrono, morts, écrans, splits) vit dans le moteur partagé ; ces variables en sont le reflet
+  let run = null, recording = [], lastRun = null;
+  function sync() {
+    room = run.room; rs = run.rs; p = run.p; roomIndex = run.roomIndex;
+    time = run.time; deaths = run.deaths; deathTimer = run.deathTimer; splits = run.splits;
   }
-  function exitSecret() {
-    closeDialog();
-    loadRoom(0);
-    p.x = 3; p.facing = 1;
-  }
-
-  function loadRoom(i) {
-    roomIndex = i; room = ROOMS[i]; rs = E.roomState(room); p = E.newPlayer(room);
+  function onRoomChange() {
     bgCache = renderStatic(room); roomTime = 0; trail = [];
-    ui.room.textContent = room.name;
+    ui.room.textContent = room.secret ? '???' : room.name;
   }
+  function enterSecret() { onRoomChange(); showBanner('???'); sfx.crystal(); }
+  function exitSecret() { closeDialog(); onRoomChange(); }
 
   function reset() {
     crouch = 0; crouchWanted = false;
     if (typeof closeDialog === 'function') closeDialog();
     if (typeof dlg === 'object') dlg.seen = false;
-    state = 'title'; time = 0; splits = []; deaths = 0; deathTimer = 0; particles = []; shake = 0; squash = 0;
+    state = 'title'; particles = []; shake = 0; squash = 0;
     ref = save.pb ? { total: save.pb.total, splits: save.pb.splits.slice() } : null;
     jumpPressed = dashPressed = false;
-    loadRoom(0);
+    run = E.createRun(); recording = []; sync(); onRoomChange();
     ui.title.hidden = false; ui.done.hidden = true; ui.banner.classList.remove('show');
     ui.splits.forEach(el => (el.dataset.gold = '0'));
     renderSplits();
@@ -572,15 +565,16 @@
     }
   }
 
-  function recordSplit(level) {
-    splits[level] = time;
-    const segT = time - (level ? splits[level - 1] : 0);
+  function recordSplit(level) {   // le temps du split est déjà posé par le run : ici on gère les golds
+    const segT = splits[level] - (level ? splits[level - 1] : 0);
     if (save.golds[level] == null || segT < save.golds[level]) { save.golds[level] = segT; ui.splits[level].dataset.gold = '1'; }
     persist();
   }
 
   function finish() {
     recordSplit(2);
+    lastRun = { inputs: E.encodeInputs(recording), totalMs: Math.round(splits[2] * 1000), deaths, skin: save.skin, version: E.VERSION };
+    document.dispatchEvent(new CustomEvent('chouette:run', { detail: lastRun }));
     state = 'done'; sfx.finish(); rumble(400, .5, .5);
     const total = splits[2], prev = save.pb && save.pb.total, isPB = !save.pb || total < save.pb.total;
     if (isPB) save.pb = { total, splits: splits.slice() };
@@ -616,31 +610,30 @@
     particles = particles.filter(q => q.life > 0);
     shake = Math.max(0, shake - DT); squash *= .82;
     if (state !== 'play') { jumpPressed = dashPressed = false; return; }
-    if (!room.secret) { time += DT; roomTime += DT; } // chrono en pause dans la pièce secrète
-    updateDialog();
-
-    if (deathTimer > 0) {
-      deathTimer -= DT;
-      if (deathTimer <= 0) { rs = E.roomState(room); p = E.newPlayer(room); trail = []; }
-      jumpPressed = dashPressed = false;
-      return;
-    }
 
     const input = gatherInput();
-    // squish : bas maintenu au sol (purement visuel, la hitbox ne change pas)
-    const wantCrouch = input.down && p.onGround && p.dashTimer <= 0;
-    if (wantCrouch && !crouchWanted) burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA', '#8FB3E8'], 4, 40, 0);
-    crouchWanted = wantCrouch;
-    crouch += ((wantCrouch ? 1 : 0) - crouch) * .35;
     jumpPressed = dashPressed = false;
+    recording.push(E.packInput(input));             // pour la vérification du run côté serveur
+    const alive = run.deathTimer <= 0;
+    if (alive) {
+      // squish : bas maintenu au sol (purement visuel, la hitbox ne change pas)
+      const wantCrouch = input.down && p.onGround && p.dashTimer <= 0;
+      if (wantCrouch && !crouchWanted) burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA', '#8FB3E8'], 4, 40, 0);
+      crouchWanted = wantCrouch;
+      crouch += ((wantCrouch ? 1 : 0) - crouch) * .35;
+    }
     const wasDashing = p.dashTimer > 0;
-    E.step(room, rs, p, input);
+    const evs = run.tick(input);
+    sync();
+    if (!room.secret) roomTime += DT;
+    updateDialog();
+    if (!alive) { if (evs.includes('respawn')) trail = []; return; }
 
     if (p.dashTimer > 0 || wasDashing || Math.abs(p.vx) > P.maxRun + 40) trail.push({ x: p.x, y: p.y, f: p.facing, life: .22 });
     trail.forEach(t => (t.life -= DT)); trail = trail.filter(t => t.life > 0);
     if (p.wallSlide && Math.random() < .3) particles.push({ x: p.x + (p.wallSlide > 0 ? P.w : 0), y: p.y + P.h - 2, vx: 0, vy: -20, life: .25, c: '#D7E5FA', g: 0 });
 
-    for (const ev of p.events) {
+    for (const ev of evs) {
       if (sfx[ev]) sfx[ev]();
       if (ev === 'super' || ev === 'hyper') { squash = -.3; shake = ev === 'hyper' ? .12 : .06; burst(p.x + P.w / 2, p.y + P.h, ev === 'hyper' ? ['#D47A6A', '#F2C14E', '#F2F4F7'] : ['#D47A6A', '#F2F4F7'], ev === 'hyper' ? 16 : 10, 140, 0); }
       if (ev === 'jump' || ev === 'walljump') { squash = -.25; burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA'], 5, 50, 0); }
@@ -648,21 +641,20 @@
       if (ev === 'dash') { rumble(70, .15, .35); shake = .08; burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#F2F4F7'], 8, 90, 0); }
       if (ev === 'crystal' || ev === 'spring') burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#D7E5FA', '#F2C14E'], 12, 120, 0);
       if (ev === 'die') {
-        rumble(220, .7, .5);
-        deaths++; deathTimer = .42; shake = .25;
+        rumble(220, .7, .5); shake = .25;
         burst(p.x + P.w / 2, p.y + P.h / 2, ['#D9A35F', '#FBF7F0', '#B7743F', '#D47A6A'], 22, 170, 0);
         renderSplits();
       }
-      if (ev === 'secret') { enterSecret(); break; }
-      if (ev === 'exit' && room.secret) { exitSecret(); break; }
-      if (ev === 'exit') {
-        const lvl = room.level;
-        if (SPLIT_AFTER.includes(roomIndex)) { recordSplit(lvl); sfx.split(); }
-        loadRoom(roomIndex + 1);
-        showBanner(room.level !== lvl ? `${LEVELS[room.level]} · ${room.name}` : room.name);
+      if (ev === 'enter-secret') enterSecret();
+      if (ev === 'leave-secret') exitSecret();
+      if (ev === 'split') { recordSplit(run.lastSplit); sfx.split(); }
+      if (ev === 'room') {
+        const prevLevel = ROOMS[roomIndex - 1] ? ROOMS[roomIndex - 1].level : room.level;
+        onRoomChange();
+        showBanner(room.level !== prevLevel ? `${LEVELS[room.level]} · ${room.name}` : room.name);
         renderSplits();
       }
-      if (ev === 'finish') finish();
+      if (ev === 'done') finish();
     }
   }
 
@@ -876,13 +868,17 @@
   }
 
   function updateTimer() {
-    ui.timer.textContent = fmt(state === 'done' ? splits[2] : time);
-    ui.timer.classList.toggle('is-paused', state === 'play' && room.secret);
+    // Affichage fluide : on ajoute le temps écoulé depuis la dernière étape de calcul (≤ 1/60 s).
+    // Sans ça, sur un écran 120/144 Hz le chrono répète la même valeur plusieurs images puis saute.
+    const running = state === 'play' && !room.secret && !controlsOpen;
+    const shown = state === 'done' ? splits[2] : time + (running ? Math.min(acc, DT) : 0);
+    ui.timer.textContent = fmt(shown);
+    ui.timer.classList.toggle('is-paused', state === 'play' && !!room.secret);
     ui.timer.classList.toggle('is-done', state === 'done');
-    if (ref && state === 'play') {
+    if (ref && running) {
       const lvl = room.level;
-      if (splits[lvl] == null) {
-        const el = ui.splits[lvl].querySelector('.cr-split-delta'), d = time - ref.splits[lvl];
+      if (lvl < 3 && splits[lvl] == null) {   // pas d'écart « en direct » dans la pièce secrète
+        const el = ui.splits[lvl].querySelector('.cr-split-delta'), d = shown - ref.splits[lvl];
         if (d > 0) { el.textContent = fmtDelta(d); el.className = 'cr-split-delta behind live'; }
         else if (el.classList.contains('live')) { el.textContent = ''; el.className = 'cr-split-delta'; }
       }
@@ -910,11 +906,12 @@
     get: () => ({ state, room: roomIndex, secret: !!room.secret, x: p.x, y: p.y, time, deaths, splits: splits.slice(), dashes: p.dashes, dialog: dlg.open, typing: dlg.typing }),
     // rejoue une liste d'entrées image par image (tests)
     feed(frames) { this.queue = frames.slice(); },
+    lastRun: () => lastRun,
   };
   const origUpdate = update;
   update = function () {
     const q = window.__chouette.queue;
-    if (q && q.length && state === 'play' && deathTimer <= 0) {
+    if (q && q.length && state === 'play' && run.deathTimer <= 0) {
       const f = q.shift();
       held.left = f.left; held.right = f.right; held.up = f.up; held.down = f.down; held.jump = f.jump;
       jumpPressed = f.jumpPressed; dashPressed = f.dashPressed;

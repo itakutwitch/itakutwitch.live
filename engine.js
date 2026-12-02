@@ -366,5 +366,80 @@
     if ((!room.closedRight && p.x + P.w / 2 > W) || (room.exitTop && p.y + P.h < 0)) { p.exited = true; p.events.push('exit'); }
   }
 
-  root.ChouetteEngine = { T, COLS, ROWS, W, H, DT, P, ROOMS, SECRET, LEVELS, SPLIT_AFTER, roomState, newPlayer, step, collides, spikeBox };
+  // ---------- Un run complet (partagé par le jeu et par le serveur qui vérifie les temps) ----------
+  // ⚠️ Toute modification du moteur ou des écrans change les runs : augmenter VERSION
+  // et redéployer la fonction Supabase « submit-run » avec ce même fichier.
+  const VERSION = '2026.12.2';
+  const DEATH_DELAY = .42;
+  function createRun() {
+    const run = { roomIndex: 0, room: ROOMS[0], time: 0, deaths: 0, deathTimer: 0, splits: [], done: false, frames: 0, lastSplit: -1 };
+    run.rs = roomState(run.room); run.p = newPlayer(run.room);
+    const load = i => { run.roomIndex = i; run.room = ROOMS[i]; run.rs = roomState(run.room); run.p = newPlayer(run.room); };
+    run.tick = input => {
+      const out = [];
+      if (run.done) return out;
+      run.frames++;
+      if (!run.room.secret) run.time += DT;            // chrono en pause dans la pièce secrète
+      if (run.deathTimer > 0) {
+        run.deathTimer -= DT;
+        if (run.deathTimer <= 0) { run.rs = roomState(run.room); run.p = newPlayer(run.room); out.push('respawn'); }
+        return out;
+      }
+      step(run.room, run.rs, run.p, input);
+      for (const ev of run.p.events) {
+        out.push(ev);
+        if (ev === 'die') { run.deaths++; run.deathTimer = DEATH_DELAY; }
+        else if (ev === 'secret') { run.room = SECRET; run.rs = roomState(SECRET); run.p = newPlayer(SECRET); run.p.facing = -1; out.push('enter-secret'); break; }
+        else if (ev === 'exit' && run.room.secret) { load(0); run.p.x = 3; run.p.facing = 1; out.push('leave-secret'); break; }
+        else if (ev === 'exit') {
+          if (SPLIT_AFTER.includes(run.roomIndex)) { run.lastSplit = run.room.level; run.splits[run.room.level] = run.time; out.push('split'); }
+          load(run.roomIndex + 1); out.push('room'); break;
+        }
+        else if (ev === 'finish') { run.lastSplit = 2; run.splits[2] = run.time; run.done = true; out.push('done'); break; }
+      }
+      return out;
+    };
+    return run;
+  }
+
+  // ---------- Encodage compact des entrées (1 octet d'état par image, compressé en plages) ----------
+  const BITS = ['left', 'right', 'up', 'down', 'jump', 'jumpPressed', 'dashPressed'];
+  const packInput = i => BITS.reduce((m, k, b) => m | (i[k] ? 1 << b : 0), 0);
+  const unpackInput = m => Object.fromEntries(BITS.map((k, b) => [k, !!(m & (1 << b))]));
+  // plages « état × répétitions » → texte : états en base 36 sur 2 caractères, répétitions en base 36 séparées par « . »
+  function encodeInputs(masks) {
+    const parts = [];
+    for (let i = 0; i < masks.length;) {
+      let j = i; while (j < masks.length && masks[j] === masks[i] && j - i < 46655) j++;
+      parts.push(masks[i].toString(36).padStart(2, '0') + (j - i).toString(36));
+      i = j;
+    }
+    return parts.join('.');
+  }
+  function decodeInputs(text, maxFrames = 216000) {
+    const masks = [];
+    if (typeof text !== 'string' || !/^[0-9a-z.]*$/.test(text)) throw new Error('format');
+    for (const part of text.split('.')) {
+      if (!part) continue;
+      if (part.length < 3) throw new Error('format');
+      const m = parseInt(part.slice(0, 2), 36), n = parseInt(part.slice(2), 36);
+      if (!(m >= 0 && m < 128) || !(n > 0)) throw new Error('format');
+      if (masks.length + n > maxFrames) throw new Error('trop long');
+      for (let k = 0; k < n; k++) masks.push(m);
+    }
+    return masks;
+  }
+  // rejoue un run et renvoie le résultat officiel (ou une erreur)
+  function verifyRun(text) {
+    const masks = decodeInputs(text);
+    const run = createRun();
+    let i = 0;
+    for (; i < masks.length && !run.done; i++) run.tick(unpackInput(masks[i]));
+    if (!run.done) return { ok: false, reason: "le run n'atteint pas le drapeau" };
+    if (i !== masks.length) return { ok: false, reason: 'entrées après la fin du run' };
+    return { ok: true, totalMs: Math.round(run.time * 1000), splitsMs: run.splits.map(t => Math.round(t * 1000)), deaths: run.deaths, frames: run.frames };
+  }
+
+  root.ChouetteEngine = { VERSION, createRun, packInput, unpackInput, encodeInputs, decodeInputs, verifyRun, DEATH_DELAY,
+    T, COLS, ROWS, W, H, DT, P, ROOMS, SECRET, LEVELS, SPLIT_AFTER, roomState, newPlayer, step, collides, spikeBox };
 })(typeof window !== 'undefined' ? window : globalThis);

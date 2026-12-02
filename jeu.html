@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -90,6 +90,7 @@
             <span class="cr-kicker"><i></i> RUN TERMINÉ</span>
             <strong id="cr-done-time">0:00.00</strong>
             <p id="cr-done-msg"></p>
+            <p class="cr-submit" id="cr-submit" hidden aria-live="polite"></p>
             <p class="cr-unlock" id="cr-unlock" hidden><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17"><span>Skin débloqué : <b></b><span class="cr-unlock-end"></span></span></p>
             <div class="cr-done-actions">
               <button class="btn primary" type="button" id="cr-again">Rejouer (R)</button>
@@ -136,7 +137,6 @@
           <div class="cr-skins" aria-label="Skin de la chouette">
             <span class="cr-skins-label">SKIN</span>
             <button type="button" class="cr-skin" data-skin="default"><img src="ressources/jeu/owl-17.png" alt="" width="17" height="17"><span class="cr-skin-name">Effraie</span></button>
-            <button type="button" class="cr-skin is-locked" data-skin="ribbon"><img src="ressources/jeu/owl-17-ribbon.png" alt="" width="17" height="17"><span class="cr-skin-name">???</span><b class="cr-lock" aria-hidden="true">🔒</b></button>
             <button type="button" class="cr-skin is-locked" data-skin="blue"><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17"><span class="cr-skin-name">???</span><b class="cr-lock" aria-hidden="true">🔒</b></button>
             <button type="button" class="cr-skin is-locked" data-skin="gold"><img src="ressources/jeu/owl-17-gold.png" alt="" width="17" height="17"><span class="cr-skin-name">???</span><b class="cr-lock" aria-hidden="true">🔒</b></button>
           </div>
@@ -167,6 +167,20 @@
           </div>
         </div>
       </div>
+      <section class="cr-board" id="cr-board" aria-labelledby="cr-board-title">
+        <div class="cr-board-head">
+          <div>
+            <span class="cr-kicker"><i></i> RUNS VÉRIFIÉS</span>
+            <h3 id="cr-board-title">Classement</h3>
+          </div>
+          <div class="cr-auth" id="cr-auth"></div>
+        </div>
+        <p class="cr-board-status" id="cr-board-status" aria-live="polite"></p>
+        <ol class="cr-board-list" id="cr-board-list"></ol>
+        <p class="cr-board-me" id="cr-board-me"></p>
+        <p class="cr-board-note">Connecte-toi avec Twitch : à la fin de chaque run, le serveur rejoue ta partie touche par touche pour vérifier ton temps avant de l'ajouter au classement. Pas de triche possible 🦉</p>
+      </section>
+
       <p class="cr-note">Ton record, tes splits et tes meilleurs segments sont gardés dans ce navigateur, avec 2 profils pour jouer à deux sur le même ordi. Fais une capture de ton temps et montre-le sur le stream !</p>
     </section>
   </main>
@@ -177,9 +191,12 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=23"></script>
-  <script src="engine.js?v=23"></script>
-  <script src="game.js?v=23"></script>
-  <script src="player.js?v=23"></script>
+  <script src="script.js?v=26"></script>
+  <script src="engine.js?v=26"></script>
+  <script src="game.js?v=26"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js?v=26"></script>
+  <script src="board.js?v=26"></script>
+  <script src="player.js?v=26"></script>
 </body>
 </html>
