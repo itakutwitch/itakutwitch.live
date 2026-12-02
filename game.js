@@ -15,8 +15,13 @@
   // ⚙️ Temps à battre pour débloquer le skin secret (en secondes). 60 = 1:00.
   const SKIN_UNLOCK_TIME = 60;
 
+  // ⚙️ Pièce secrète du 1·1 (entrée : le mur à gauche du départ)
+  const SECRET_NAME = 'iTaKuTwitch';
+  const SECRET_MESSAGE = "Merci énormément de me suivre et de me soutenir dans cette aventure qu'est Twitch.";
+
   // ---------- Images ----------
   const img = src => { const i = new Image(); i.src = src; return i; };
+  const npcImg = img('ressources/jeu/itaku-npc.png');
   const SKINS = {
     default: { name: 'Effraie', normal: img('ressources/jeu/owl-17.png'), nodash: img('ressources/jeu/owl-17-nodash.png') },
     blue: { name: 'Effraie bleue', normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png') },
@@ -28,6 +33,7 @@
     { sky: ['#0B1018', '#13283A'], hill: ['#12233A', '#16303A'], body: '#24352B', mid: '#2E4636', top: '#6FA88F', top2: '#4E8A6F', edge: '#0B1018', spike: '#D7E5FA', spike2: '#8FB3E8' },
     { sky: ['#0E1420', '#1E2740'], hill: ['#1A2236', '#232E47'], body: '#2E3A52', mid: '#3A4A66', top: '#5A6E94', top2: '#4B5D80', edge: '#0B1018', spike: '#E8D6B0', spike2: '#B9935A' },
     { sky: ['#090D18', '#26325E'], hill: ['#1D2850', '#2A3868'], body: '#A9C4EE', mid: '#C8DAF5', top: '#F2F4F7', top2: '#D7E5FA', edge: '#365683', spike: '#D47A6A', spike2: '#9E4E43' },
+    { sky: ['#1E1612', '#2C1F19'], hill: ['#1E1612', '#2C1F19'], body: '#2E2621', mid: '#3A302A', top: '#8A6244', top2: '#6B4C37', edge: '#100B09', spike: '#D7E5FA', spike2: '#8FB3E8' },
   ];
 
   // ---------- Sons ----------
@@ -460,6 +466,44 @@
   // ---------- État de la partie ----------
   let state, roomIndex, room, rs, p, time, splits, deaths, deathTimer, particles, trail, shake, squash, ref, bgCache, roomTime;
 
+  // ---------- Pièce secrète + dialogue ----------
+  const dlg = { open: false, typing: false, shown: 0, seen: false };
+  const dlgEl = document.querySelector('#cr-dialog'), dlgText = document.querySelector('#cr-dialog-text');
+  if (dlgEl) dlgEl.querySelector('.cr-dialog-name').textContent = SECRET_NAME;
+  function openDialog() {
+    dlg.open = true; dlg.typing = true; dlg.shown = 0; dlg.seen = true;
+    dlgText.textContent = ''; dlgEl.hidden = false; dlgEl.classList.add('is-typing');
+    beep(660, 880, .08, 'triangle', .05);
+  }
+  function closeDialog() { dlg.open = false; dlg.typing = false; if (dlgEl) { dlgEl.hidden = true; dlgEl.classList.remove('is-typing'); } }
+  function updateDialog() {
+    if (!room.secret) return;
+    const near = Math.abs(p.x + P.w / 2 - room.npc.x) < 44;
+    if (near && !dlg.open) openDialog();
+    else if (!near && dlg.open) closeDialog();
+    if (dlg.open && dlg.typing) {
+      const before = Math.floor(dlg.shown);
+      dlg.shown = Math.min(SECRET_MESSAGE.length, dlg.shown + 38 * DT);
+      const now = Math.floor(dlg.shown);
+      if (now !== before) {
+        dlgText.textContent = SECRET_MESSAGE.slice(0, now);
+        const ch = SECRET_MESSAGE[now - 1];
+        if (ch && ch !== ' ' && now % 2 === 0) beep(520 + (now % 5) * 40, 520 + (now % 5) * 40, .03, 'square', .018);
+      }
+      if (now >= SECRET_MESSAGE.length) { dlg.typing = false; dlgEl.classList.remove('is-typing'); }
+    }
+  }
+  function enterSecret() {
+    room = E.SECRET; rs = E.roomState(room); p = E.newPlayer(room); p.facing = -1;
+    bgCache = renderStatic(room); trail = []; ui.room.textContent = '???';
+    showBanner('???'); sfx.crystal();
+  }
+  function exitSecret() {
+    closeDialog();
+    loadRoom(0);
+    p.x = 3; p.facing = 1;
+  }
+
   function loadRoom(i) {
     roomIndex = i; room = ROOMS[i]; rs = E.roomState(room); p = E.newPlayer(room);
     bgCache = renderStatic(room); roomTime = 0; trail = [];
@@ -467,6 +511,8 @@
   }
 
   function reset() {
+    if (typeof closeDialog === 'function') closeDialog();
+    if (typeof dlg === 'object') dlg.seen = false;
     state = 'title'; time = 0; splits = []; deaths = 0; deathTimer = 0; particles = []; shake = 0; squash = 0;
     ref = save.pb ? { total: save.pb.total, splits: save.pb.splits.slice() } : null;
     jumpPressed = dashPressed = false;
@@ -548,7 +594,8 @@
     particles = particles.filter(q => q.life > 0);
     shake = Math.max(0, shake - DT); squash *= .82;
     if (state !== 'play') { jumpPressed = dashPressed = false; return; }
-    time += DT; roomTime += DT;
+    if (!room.secret) { time += DT; roomTime += DT; } // chrono en pause dans la pièce secrète
+    updateDialog();
 
     if (deathTimer > 0) {
       deathTimer -= DT;
@@ -579,6 +626,8 @@
         burst(p.x + P.w / 2, p.y + P.h / 2, ['#D9A35F', '#FBF7F0', '#B7743F', '#D47A6A'], 22, 170, 0);
         renderSplits();
       }
+      if (ev === 'secret') { enterSecret(); break; }
+      if (ev === 'exit' && room.secret) { exitSecret(); break; }
       if (ev === 'exit') {
         const lvl = room.level;
         if (SPLIT_AFTER.includes(roomIndex)) { recordSplit(lvl); sfx.split(); }
@@ -598,8 +647,10 @@
     const g = c.getContext('2d'); const pal = PAL[rm.level];
     const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, pal.sky[0]); grad.addColorStop(1, pal.sky[1]);
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    if (rm.secret) drawInterior(g);
     // étoiles fixes (graine = index de l'écran)
-    let seed = ROOMS.indexOf(rm) * 999 + 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let seed = ROOMS.indexOf(rm) * 999 + 7;
+    if (!rm.secret) { const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 70; i++) px(g, rnd() * W, rnd() * H * .7, 1, 1, rnd() > .8 ? '#D7E5FA' : '#365683');
     // lune
     for (let dy = -9; dy <= 9; dy++) { const w = Math.round(Math.sqrt(81 - dy * dy)); px(g, 420 - w, 40 + dy, w * 2, 1, '#D7E5FA'); }
@@ -612,11 +663,14 @@
       px(g, x, H - h2, 2, h2, pal.hill[1]);
     }
     if (rm.level === 1) for (let i = 0; i < 6; i++) { const x = 30 + i * 80; px(g, x, 60 + (i % 3) * 20, 4, 6, '#F2C14E'); }
-    const solid = (x, y) => x < 0 || (y >= 0 && y < ROWS && x < COLS && rm.grid[y][x] === '#');
+    }
+    const solid = (x, y) => x < 0 || (y >= 0 && y < ROWS && x < COLS && (rm.grid[y][x] === '#' || rm.grid[y][x] === 'f'));
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
       const ch = rm.grid[y][x], X = x * T, Y = y * T;
-      if (ch === '#') {
+      if (ch === '#' || ch === 'f') {
         px(g, X, Y, T, T, pal.body);
+        if (ch === 'f') { const c = '#3F6553'; px(g, X + 7, Y + 2, 1, 3, c); px(g, X + 8, Y + 5, 1, 3, c); px(g, X + 7, Y + 8, 1, 2, c); px(g, X + 9, Y + 10, 1, 3, c); px(g, X + 10, Y + 6, 2, 1, c); } // petit indice : une fissure
+        if (rm.secret) { px(g, X, Y + 7, T, 1, pal.mid); px(g, X + ((y % 2) ? 5 : 12), Y, 1, 7, pal.mid); px(g, X + ((y % 2) ? 12 : 5), Y + 8, 1, 8, pal.mid); }
         if (rm.level === 0) { if ((x * 7 + y * 3) % 5 === 0) px(g, X + 4, Y + 6, 3, 2, pal.mid); if ((x + y * 5) % 4 === 0) px(g, X + 10, Y + 11, 2, 2, pal.mid); }
         if (rm.level === 1) { px(g, X, Y + 7, T, 1, pal.edge + '88'); px(g, X + ((y % 2) ? 4 : 11), Y, 1, 7, pal.edge + '88'); px(g, X + ((y % 2) ? 11 : 4), Y + 8, 1, 8, pal.edge + '88'); }
         if (rm.level === 2) { px(g, X + 2, Y + 10, 12, 3, pal.mid); }
@@ -632,6 +686,92 @@
       }
     }
     return c;
+  }
+
+  // décor de la pièce secrète (fond)
+  function drawInterior(g) {
+    // mur en planches
+    for (let x = 0; x < W; x += 12) { px(g, x, 0, 12, H, (x / 12) % 2 ? '#3A2A21' : '#40302A'); px(g, x, 0, 1, H, '#2A1E18'); }
+    for (let x = 6; x < W; x += 24) for (let y = 90; y < 220; y += 46) px(g, x, y, 1, 1, '#22180F');
+    // fenêtre sur la nuit étoilée
+    px(g, 290, 100, 56, 44, '#120C0A'); px(g, 293, 103, 50, 38, '#13233A');
+    px(g, 293, 103, 50, 12, '#1A3050'); px(g, 317, 103, 2, 38, '#120C0A'); px(g, 293, 121, 50, 2, '#120C0A');
+    [[300,108],[310,112],[330,107],[337,117],[325,130],[302,133]].forEach(([x, y]) => px(g, x, y, 1, 1, '#D7E5FA'));
+    for (let dy = -4; dy <= 4; dy++) { const w = Math.round(Math.sqrt(16 - dy * dy)); px(g, 334 - w, 129 + dy, w * 2, 1, '#D7E5FA'); }
+    px(g, 288, 144, 60, 3, '#6B4C37');
+    // étagère avec livres
+    px(g, 110, 112, 70, 4, '#6B4C37'); px(g, 110, 116, 70, 1, '#2A1E18');
+    [['#B02F42', 8], ['#365683', 6], ['#D9A35F', 7], ['#6FA88F', 5], ['#8FB3E8', 8], ['#D47A6A', 6]].forEach(([c, h], i) => px(g, 114 + i * 7, 112 - h - 6, 5, h + 6, c));
+    px(g, 162, 100, 10, 12, '#D7E5FA'); px(g, 164, 102, 6, 8, '#8FB3E8'); // petite photo encadrée
+    // tapis
+    px(g, 120, 220, 150, 4, '#7A2A2A'); px(g, 124, 221, 142, 2, '#B02F42');
+    for (let x = 126; x < 266; x += 8) px(g, x, 221, 3, 2, '#D9A35F');
+    // table + bougie (la flamme est animée)
+    px(g, 330, 196, 46, 4, '#8A6244'); px(g, 330, 200, 46, 2, '#5A3E2C'); px(g, 334, 202, 3, 22, '#5A3E2C'); px(g, 369, 202, 3, 22, '#5A3E2C');
+    px(g, 350, 182, 5, 14, '#F2E6C8'); px(g, 350, 182, 5, 1, '#FFF8E6');
+  }
+
+  // petit chat noir qui dort dans son panier (zzz)
+  function drawCat(t) {
+    const X = 88, FLOOR = 224;
+    const breath = (t % 2.6) < 1.3 ? 0 : 1;           // respiration lente
+    // coussin + bord arrière du panier
+    px(ctx, X + 2, FLOOR - 15, 26, 3, '#7A5230'); px(ctx, X + 4, FLOOR - 14, 22, 2, '#8E2A3A');
+    // corps en boule (dépasse bien du panier)
+    const top = FLOOR - 25 + breath;
+    px(ctx, X + 8, top, 13, 2, '#17151D');
+    px(ctx, X + 5, top + 2, 19, 11 - breath, '#17151D');
+    px(ctx, X + 4, top + 5, 21, 8 - breath, '#17151D');
+    px(ctx, X + 9, top + 1, 8, 1, '#34303F'); px(ctx, X + 6, top + 3, 3, 1, '#34303F'); // reflets sur le dos
+    // tête posée à droite, oreilles, yeux fermés
+    const hx = X + 18, hy = top + 2;
+    px(ctx, hx, hy, 9, 7, '#17151D');
+    px(ctx, hx, hy - 3, 2, 3, '#17151D'); px(ctx, hx + 7, hy - 3, 2, 3, '#17151D');
+    px(ctx, hx + 1, hy - 2, 1, 2, '#6A4558'); px(ctx, hx + 7, hy - 2, 1, 2, '#6A4558');
+    px(ctx, hx + 1, hy + 3, 3, 1, '#6A6782'); px(ctx, hx + 5, hy + 3, 3, 1, '#6A6782');
+    px(ctx, hx + 4, hy + 5, 1, 1, '#C98A98');                 // petit nez
+    // queue enroulée devant
+    px(ctx, X + 3, top + 10 - breath, 15, 2, '#17151D'); px(ctx, X + 2, top + 8 - breath, 2, 3, '#17151D'); px(ctx, X + 3, top + 10 - breath, 3, 1, '#34303F');
+    // panier en osier (devant)
+    px(ctx, X, FLOOR - 11, 30, 11, '#5A3A22');
+    px(ctx, X + 1, FLOOR - 10, 28, 9, '#A9773F');
+    for (let yy = 0; yy < 9; yy += 3) for (let xx = (yy / 3) % 2 ? 2 : 0; xx < 28; xx += 4) px(ctx, X + 1 + xx, FLOOR - 10 + yy, 2, 2, '#8A5E30');
+    px(ctx, X, FLOOR - 12, 30, 2, '#C99A62'); px(ctx, X + 1, FLOOR - 12, 28, 1, '#E0B87C');
+    // zzz qui montent et s'effacent
+    for (let i = 0; i < 3; i++) {
+      const u = ((t + i * .85) % 2.55) / 2.55;
+      if (u > .9) continue;
+      const zx = Math.round(hx + 10 + u * 10 + Math.sin(u * 6 + i) * 2), zy = Math.round(hy - 4 - u * 26);
+      const s = u < .3 ? 4 : u < .6 ? 5 : 6;
+      ctx.globalAlpha = Math.min(1, (1 - u) * 1.4);
+      px(ctx, zx, zy, s, 1, '#D7E5FA'); px(ctx, zx, zy + s - 1, s, 1, '#D7E5FA');
+      for (let k = 1; k < s - 1; k++) px(ctx, zx + s - 1 - k, zy + k, 1, 1, '#D7E5FA');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawSecretDynamic(t) {
+    // lueur + flamme de la bougie
+    const fl = Math.sin(t * 13) + Math.sin(t * 7.3);
+    ctx.fillStyle = `rgba(242,193,78,${.06 + fl * .01})`; ctx.beginPath(); ctx.arc(352, 178, 40 + fl * 2, 0, Math.PI * 2); ctx.fill();
+    px(ctx, 351, 177 + (fl > 0 ? 0 : 1), 3, 5, '#F2C14E'); px(ctx, 352, 175 + (fl > .8 ? 0 : 1), 1, 3, '#FFF2C0'); px(ctx, 351, 181, 3, 1, '#D47A6A');
+    drawCat(t);
+    // le PNJ : cligne des yeux, parle pendant que le texte s'écrit, se tourne vers la chouette
+    const n = room.npc;
+    let frame = 0;
+    if (dlg.typing) frame = Math.floor(t * 8) % 2 ? 2 : 0;
+    else if ((t % 3.2) < .14) frame = 1;
+    const face = p.x + P.w / 2 < n.x ? -1 : 1;
+    ctx.save(); ctx.translate(Math.round(n.x), n.y - 30);
+    if (face < 0) ctx.scale(-1, 1);
+    if (npcImg.complete) ctx.drawImage(npcImg, frame * 20, 0, 20, 30, -10, 0, 20, 30);
+    ctx.restore();
+    // bulle « ! » tant qu'on ne lui a pas parlé
+    if (!dlg.seen) {
+      const by = n.y - 44 + Math.round(Math.sin(t * 4) * 2);
+      px(ctx, n.x - 4, by - 1, 9, 11, '#120C0A'); px(ctx, n.x - 3, by, 7, 9, '#F2F4F7');
+      px(ctx, n.x - 1, by + 1, 2, 4, '#D47A6A'); px(ctx, n.x - 1, by + 6, 2, 2, '#D47A6A');
+    }
   }
 
   function drawDynamic(t) {
@@ -698,6 +838,7 @@
     ctx.save();
     if (shake > 0) ctx.translate(Math.round((Math.random() - .5) * 5), Math.round((Math.random() - .5) * 5));
     ctx.drawImage(bgCache, 0, 0);
+    if (room.secret) drawSecretDynamic(t);
     drawDynamic(t);
     drawOwl();
     particles.forEach(q => px(ctx, q.x, q.y, 2, 2, q.c));
@@ -707,6 +848,7 @@
 
   function updateTimer() {
     ui.timer.textContent = fmt(state === 'done' ? splits[2] : time);
+    ui.timer.classList.toggle('is-paused', state === 'play' && room.secret);
     ui.timer.classList.toggle('is-done', state === 'done');
     if (ref && state === 'play') {
       const lvl = room.level;
@@ -735,7 +877,7 @@
 
   // accès en lecture pour les tests automatiques
   window.__chouette = {
-    get: () => ({ state, room: roomIndex, x: p.x, y: p.y, time, deaths, splits: splits.slice(), dashes: p.dashes }),
+    get: () => ({ state, room: roomIndex, secret: !!room.secret, x: p.x, y: p.y, time, deaths, splits: splits.slice(), dashes: p.dashes, dialog: dlg.open, typing: dlg.typing }),
     // rejoue une liste d'entrées image par image (tests)
     feed(frames) { this.queue = frames.slice(); },
   };

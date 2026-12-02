@@ -706,3 +706,19 @@ footer .brand-owl{width:34px;height:34px}
   .cr-binds thead th{font-size:8.5px;letter-spacing:1px}
 }
 @media(max-width:560px){.cr-modal{padding:10px}.cr-modal-box{padding:16px 10px}.cr-binds-wrap{margin:0 -2px}}
+/* ===== Pièce secrète : dialogue façon Stardew Valley ===== */
+.cr-dialog{position:absolute;left:4%;right:4%;bottom:4%;z-index:3;pointer-events:none;font-family:Inter,sans-serif}
+.cr-dialog[hidden]{display:none}
+.cr-dialog-name{display:inline-block;margin-left:18px;padding:5px 14px 4px;background:#F6E3BE;border:3px solid #6B4226;border-bottom:none;border-radius:6px 6px 0 0;color:#5A321C;font:800 clamp(11px,1.6vw,15px) 'Space Grotesk',Inter,sans-serif;letter-spacing:.5px;box-shadow:inset 0 -2px 0 #E8CFA0}
+.cr-dialog-box{display:flex;gap:clamp(8px,1.6vw,16px);align-items:center;padding:clamp(8px,1.4vw,14px);background:linear-gradient(#F9EBCB,#F1DBAE);border:4px solid #6B4226;border-radius:8px;box-shadow:0 0 0 2px #2A1A10,inset 0 0 0 2px #E2C48C,0 10px 30px rgba(0,0,0,.45)}
+.cr-dialog-portrait{flex:none;width:clamp(56px,11vw,96px);aspect-ratio:1;padding:3px;background:#C99A62;border:3px solid #6B4226;border-radius:4px;box-shadow:inset 0 0 0 2px #E2C48C}
+.cr-dialog-portrait img{display:block;width:100%;height:100%;image-rendering:pixelated;border-radius:2px}
+.cr-dialog.is-typing .cr-dialog-portrait img{animation:cr-talk .32s steps(2) infinite}
+@keyframes cr-talk{50%{transform:translateY(-2px)}}
+.cr-dialog-text{margin:0;color:#4A2A16;font:600 clamp(11px,1.8vw,17px)/1.5 Inter,sans-serif;min-height:3em}
+.cr-dialog-text:after{content:"▌";color:#B05A2E;animation:cp-frame 1s steps(1) infinite}
+.cr-timer.is-paused{color:#8FB3E8;text-shadow:none;opacity:.75}
+.cr-timer.is-paused:before{content:"⏸ ";font-size:.55em;vertical-align:middle}
+/* les personnages sont en bas : la boîte de dialogue se place en haut de l'écran */
+.cr-dialog{top:4%;bottom:auto}
+.cr-frame:has(.cr-dialog:not([hidden])) .cr-room{opacity:0}

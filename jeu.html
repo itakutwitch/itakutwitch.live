@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -77,6 +77,13 @@
 
           <div class="cr-room" id="cr-room">1·1</div>
           <div class="cr-padstatus" id="cr-padstatus" hidden></div>
+          <div class="cr-dialog" id="cr-dialog" hidden aria-live="polite">
+            <div class="cr-dialog-name"></div>
+            <div class="cr-dialog-box">
+              <div class="cr-dialog-portrait"><img src="ressources/jeu/itaku-portrait.png" alt="" width="64" height="64"></div>
+              <p class="cr-dialog-text" id="cr-dialog-text"></p>
+            </div>
+          </div>
           <div class="cr-banner" id="cr-banner" aria-live="polite"></div>
 
           <div class="cr-overlay cr-done" id="cr-done" hidden>
@@ -168,9 +175,9 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=18"></script>
-  <script src="engine.js?v=18"></script>
-  <script src="game.js?v=18"></script>
-  <script src="player.js?v=18"></script>
+  <script src="script.js?v=20"></script>
+  <script src="engine.js?v=20"></script>
+  <script src="game.js?v=20"></script>
+  <script src="player.js?v=20"></script>
 </body>
 </html>

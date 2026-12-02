@@ -48,6 +48,7 @@
       r.fill('#', 0, 14, 8, 16); r.fill('#', 12, 14, 17, 16); r.fill('#', 22, 12, 29, 16);
       r.fill('#', 15, 12, 15, 13);
       r.set('^', 6, 13);
+      r.fill('f', 0, 12, 0, 13); // 🤫 faux mur : on peut le traverser
       r.set('P', 2, 13);
     }),
     build('1·2', 0, false, r => {
@@ -167,6 +168,16 @@
   byName('3·5').closedRight = true; // écran final : on ne sort qu'en touchant le drapeau
   // dans le ciel, pas de murs : la sortie est une « porte » au-dessus du dernier nuage
   byName('3·1').exitRows = [3, 6]; byName('3·2').exitRows = [1, 4]; byName('3·3').exitRows = [8, 11]; byName('3·4').exitRows = [0, 2];
+  byName('1·1').secretRows = [12, 13];
+  // pièce secrète (hors parcours) : on y entre par le faux mur du 1·1, on ressort par la droite
+  const SECRET = build('???', 3, false, r => {
+    r.fill('#', 0, 0, 29, 16);
+    r.fill('.', 5, 5, 24, 13);
+    r.fill('.', 25, 12, 29, 13);
+    r.set('P', 27, 13);
+  });
+  SECRET.secret = true;
+  SECRET.npc = { x: 11 * T + 8, y: 14 * T };
   const LEVELS = ['Forêt', 'Vieux clocher', 'Ciel étoilé'];
   const SPLIT_AFTER = [0, 1, 2].map(l => ROOMS.map(r => r.level).lastIndexOf(l)); // dernier écran de chaque niveau
 
@@ -191,7 +202,7 @@
   // ---------- Collisions ----------
   function crumbleAt(rs, tx, ty) { return rs.crumbles.find(c => c.x === tx && c.y === ty); }
   function solidTile(room, rs, tx, ty) {
-    if (tx < 0) return true;
+    if (tx < 0) return !(room.secretRows && ty >= room.secretRows[0] && ty <= room.secretRows[1]);
     if (tx >= COLS) { if (room.closedRight) return true; if (room.exitRows) return ty < room.exitRows[0] || ty > room.exitRows[1]; return false; }
     if (ty < 0 || ty >= ROWS) return false;
     const ch = room.grid[ty][tx];
@@ -350,9 +361,10 @@
     for (const s of room.spikes) if (overlap(b, spikeBox(s))) { p.dead = true; p.events.push('die'); return; }
     if (p.y > H + 8) { p.dead = true; p.events.push('die'); return; }
     // drapeau, sorties
+    if (room.secretRows && p.x + P.w / 2 < 0) { p.secret = true; p.events.push('secret'); return; }
     if (room.flag && overlap(b, { x: room.flag.x * T, y: room.flag.y * T, w: T, h: T })) { p.finished = true; p.events.push('finish'); return; }
     if ((!room.closedRight && p.x + P.w / 2 > W) || (room.exitTop && p.y + P.h < 0)) { p.exited = true; p.events.push('exit'); }
   }
 
-  root.ChouetteEngine = { T, COLS, ROWS, W, H, DT, P, ROOMS, LEVELS, SPLIT_AFTER, roomState, newPlayer, step, collides, spikeBox };
+  root.ChouetteEngine = { T, COLS, ROWS, W, H, DT, P, ROOMS, SECRET, LEVELS, SPLIT_AFTER, roomState, newPlayer, step, collides, spikeBox };
 })(typeof window !== 'undefined' ? window : globalThis);
