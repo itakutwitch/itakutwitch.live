@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -71,10 +71,12 @@
               <li><kbd>Espace</kbd> / <kbd>C</kbd> sauter · contre un mur : saut mural</li>
               <li><kbd>X</kbd> / <kbd>Maj</kbd> dash, dans 8 directions avec les flèches</li>
             </ul>
+            <p class="cr-padhint" id="cr-padhint">🎮 Une manette ? Appuie sur un de ses boutons pour la connecter.</p>
             <p>La chouette devient <b class="cr-blue" id="cr-dash-color">bleue</b> quand le dash est utilisé : touche le sol ou un <span class="cr-ring-ico">◆</span> cristal pour le recharger.</p>
           </div>
 
           <div class="cr-room" id="cr-room">1·1</div>
+          <div class="cr-padstatus" id="cr-padstatus" hidden></div>
           <div class="cr-banner" id="cr-banner" aria-live="polite"></div>
 
           <div class="cr-overlay cr-done" id="cr-done" hidden>
@@ -121,6 +123,7 @@
           <div class="cr-buttons">
             <button class="cr-small" type="button" id="cr-reset">RESET (R)</button>
             <button class="cr-small" type="button" id="cr-mute" aria-pressed="false">SON : ON</button>
+            <button class="cr-small cr-wide" type="button" id="cr-controls-open">⚙ COMMANDES · CLAVIER &amp; MANETTE</button>
           </div>
           <button class="cr-clear-golds" type="button" id="cr-clear-golds">Effacer PB et golds de ce profil</button>
           <div class="cr-skins" aria-label="Skin de la chouette">
@@ -132,6 +135,29 @@
         </aside>
       </div>
 
+
+      <div class="cr-modal" id="cr-controls" hidden>
+        <div class="cr-modal-box" role="dialog" aria-modal="true" aria-labelledby="cr-controls-title">
+          <div class="cr-modal-head">
+            <span class="cr-kicker"><i></i> COMMANDES · <span id="cr-controls-profile"></span></span>
+            <button type="button" class="cr-modal-x" id="cr-controls-close" aria-label="Fermer">×</button>
+          </div>
+          <h3 id="cr-controls-title">Configure tes touches</h3>
+          <p class="cr-modal-help">Clique sur une case, puis appuie sur la touche du clavier ou le bouton de la manette voulu. <kbd>Échap</kbd> annule, <kbd>Retour arrière</kbd> vide la case. Les réglages sont enregistrés pour ce profil. Le jeu est en pause pendant ce temps.</p>
+          <div class="cr-binds-wrap">
+            <table class="cr-binds">
+              <thead><tr><th scope="col">Action</th><th scope="col" colspan="2">Clavier</th><th scope="col" colspan="2">Manette <span id="cr-pad-type"></span></th></tr></thead>
+              <tbody id="cr-binds-body"></tbody>
+            </table>
+          </div>
+          <p class="cr-modal-warn" id="cr-controls-warn"></p>
+          <p class="cr-modal-msg" id="cr-controls-msg" aria-live="polite"></p>
+          <div class="cr-modal-actions">
+            <button type="button" class="btn ghost" id="cr-controls-default">Rétablir par défaut</button>
+            <button type="button" class="btn primary" id="cr-controls-done">Terminé</button>
+          </div>
+        </div>
+      </div>
       <p class="cr-note">Ton record, tes splits et tes meilleurs segments sont gardés dans ce navigateur, avec 2 profils pour jouer à deux sur le même ordi. Fais une capture de ton temps et montre-le sur le stream !</p>
     </section>
   </main>
@@ -142,9 +168,9 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=17"></script>
-  <script src="engine.js?v=17"></script>
-  <script src="game.js?v=17"></script>
-  <script src="player.js?v=17"></script>
+  <script src="script.js?v=18"></script>
+  <script src="engine.js?v=18"></script>
+  <script src="game.js?v=18"></script>
+  <script src="player.js?v=18"></script>
 </body>
 </html>

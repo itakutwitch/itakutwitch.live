@@ -72,6 +72,24 @@
   const fmtDelta = d => `${d < 0 ? '−' : '+'}${Math.abs(d) < 60 ? Math.abs(d).toFixed(2) : fmt(Math.abs(d))}`;
 
   // ---------- Profils (2 joueurs sur le même navigateur) ----------
+  // ---------- Commandes par défaut (réattribuables, enregistrées par profil) ----------
+  // clavier : valeur de e.key (lettres en minuscules) ; manette : 'b<n>' = bouton n, 'a<n>+/-' = axe n
+  const ACTIONS = [['left', 'Gauche'], ['right', 'Droite'], ['up', 'Haut'], ['down', 'Bas'], ['jump', 'Saut'], ['dash', 'Dash'], ['reset', 'Recommencer'], ['mute', 'Son on / off']];
+  const DEFAULT_CONTROLS = {
+    kb: { left: ['ArrowLeft', 'q'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'z'], down: ['ArrowDown', 's'], jump: [' ', 'c'], dash: ['x', 'Shift'], reset: ['r', null], mute: ['m', null] },
+    pad: { left: ['b14', 'a0-'], right: ['b15', 'a0+'], up: ['b12', 'a1-'], down: ['b13', 'a1+'], jump: ['b0', 'b3'], dash: ['b2', 'b1'], reset: ['b9', null], mute: ['b8', null] },
+  };
+  const cloneControls = () => JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
+  function fixControls(c) {
+    const d = cloneControls();
+    if (!c || typeof c !== 'object') return d;
+    for (const dev of ['kb', 'pad']) {
+      c[dev] = c[dev] || {};
+      for (const [a] of ACTIONS) if (!Array.isArray(c[dev][a]) || c[dev][a].length !== 2) c[dev][a] = d[dev][a];
+    }
+    return c;
+  }
+
   const PROFILES_KEY = 'chouette-run-profiles';
   const blankProfile = name => ({ name, pb: null, golds: [null, null, null], unlocked: ['default'], skin: 'default' });
   let store = null;
@@ -81,7 +99,7 @@
     // reprise de l'ancienne sauvegarde (avant les profils) dans le profil 1
     try { const old = JSON.parse(localStorage.getItem(STORE_KEY)); if (old) Object.assign(store.profiles[0], { pb: old.pb || null, golds: old.golds || [null, null, null] }); } catch {}
   }
-  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; if (!pr.skin) pr.skin = 'default'; });
+  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; if (!pr.skin) pr.skin = 'default'; pr.controls = fixControls(pr.controls); });
   let save = store.profiles[store.active];
   const persist = () => { try { localStorage.setItem(PROFILES_KEY, JSON.stringify(store)); } catch {} };
   persist();
@@ -172,36 +190,222 @@
     save.skin = k; persist(); renderSkins(); canvas.focus();
   }));
   const _rp2 = renderProfiles;
-  renderProfiles = function () { _rp2(); renderSkins(); };
+  renderProfiles = function () { _rp2(); renderSkins(); if (typeof renderHints === 'function' && ui.reset) { try { renderHints(); if (controlsOpen) renderBinds(); } catch {} } };
   renderSkins();
 
 
-  // ---------- Commandes ----------
+  // ---------- Commandes : clavier + tactile + manette ----------
   const held = { left: false, right: false, up: false, down: false, jump: false, dash: false };
-  let jumpPressed = false, dashPressed = false;
-  const KEYS = {
-    ArrowLeft: 'left', a: 'left', q: 'left', ArrowRight: 'right', d: 'right',
-    ArrowUp: 'up', w: 'up', z: 'up', ArrowDown: 'down', s: 'down',
-    ' ': 'jump', c: 'jump', j: 'jump', x: 'dash', k: 'dash', Shift: 'dash',
-  };
-  function pressAction(a) {
-    if (a === 'jump' && !held.jump) jumpPressed = true;
-    if (a === 'dash' && !held.dash) dashPressed = true;
-    held[a] = true;
+  const touch = { left: false, right: false, up: false, down: false, jump: false, dash: false };
+  const kbKeys = new Set();
+  let jumpPressed = false, dashPressed = false, controlsOpen = false;
+  const controls = () => save.controls;
+  const normKey = e => (e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  const actionsForKey = k => ACTIONS.map(([a]) => a).filter(a => controls().kb[a].includes(k));
+  function recompute(a) { if (a in held) held[a] = touch[a] || [...kbKeys].some(k => controls().kb[a].includes(k)); }
+  function onPress(a) {
+    if (a === 'reset') { reset(); canvas.focus(); return; }
+    if (a === 'mute') { toggleMute(); return; }
+    if (a === 'jump' && !held.jump && !pad.down.jump) jumpPressed = true;
+    if (a === 'dash' && !held.dash && !pad.down.dash) dashPressed = true;
     if (state === 'title') start();
   }
-  function releaseAction(a) { held[a] = false; }
+  // tactile
+  function pressAction(a) { onPress(a); touch[a] = true; recompute(a); }
+  function releaseAction(a) { touch[a] = false; recompute(a); }
+  function releaseAll() { kbKeys.clear(); Object.keys(touch).forEach(k => (touch[k] = false)); Object.keys(held).forEach(k => (held[k] = false)); }
+
   let gameVisible = true;
   new IntersectionObserver(e => { gameVisible = e[0].isIntersecting; }, { threshold: .3 }).observe(canvas);
   window.addEventListener('keydown', e => {
-    if (!gameVisible || e.target.closest?.('input, textarea')) return;
-    const a = KEYS[e.key] || KEYS[e.key.toLowerCase?.()];
-    if (a) { e.preventDefault(); if (!e.repeat) pressAction(a); }
-    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); reset(); }
-    else if (e.key === 'm' || e.key === 'M') toggleMute();
+    if (controlsOpen || !gameVisible || e.target.closest?.('input, textarea')) return;
+    const k = normKey(e), acts = actionsForKey(k);
+    if (!acts.length) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    acts.forEach(a => { onPress(a); });
+    kbKeys.add(k); acts.forEach(recompute);
   });
-  window.addEventListener('keyup', e => { const a = KEYS[e.key] || KEYS[e.key.toLowerCase?.()]; if (a) releaseAction(a); });
-  window.addEventListener('blur', () => Object.keys(held).forEach(k => (held[k] = false)));
+  window.addEventListener('keyup', e => { const k = normKey(e); if (kbKeys.delete(k)) actionsForKey(k).forEach(recompute); });
+  window.addEventListener('blur', releaseAll);
+
+  // ---------- Manette (Gamepad API) ----------
+  const pad = { down: {}, type: null, id: '' };
+  const PAD_LABELS = {
+    xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'Xbox'],
+    ps: ['✕', '◯', '▢', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'PS'],
+    switch: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'Home'],
+  };
+  const PAD_NAMES = { xbox: 'Xbox', ps: 'PlayStation', switch: 'Switch' };
+  function padType(id) {
+    id = (id || '').toLowerCase();
+    if (/xbox|xinput|045e/.test(id)) return 'xbox';
+    if (/054c|playstation|dualsense|dualshock|wireless controller/.test(id)) return 'ps';
+    if (/057e|nintendo|pro controller|joy-con/.test(id)) return 'switch';
+    return 'xbox';
+  }
+  function getPad() {
+    if (!navigator.getGamepads) return null;
+    for (const g of navigator.getGamepads()) if (g && g.connected) return g;
+    return null;
+  }
+  function readPad(gp, code) {
+    if (!gp || !code) return false;
+    if (code[0] === 'b') { const b = gp.buttons[+code.slice(1)]; return !!b && (b.pressed || b.value > .5); }
+    const m = /^a(\d+)([+-])$/.exec(code);
+    if (m) { const v = gp.axes[+m[1]] || 0; return m[2] === '+' ? v > .45 : v < -.45; }
+    return false;
+  }
+  function padLabel(code, type = pad.type || 'xbox') {
+    if (!code) return '—';
+    if (code[0] === 'b') { const n = +code.slice(1); return PAD_LABELS[type][n] || `Bouton ${n}`; }
+    const m = /^a(\d+)([+-])$/.exec(code);
+    if (!m) return code;
+    const stick = m[1] < 2 ? 'Stick G' : m[1] < 4 ? 'Stick D' : `Axe ${m[1]}`;
+    const dir = m[1] % 2 === 0 ? (m[2] === '+' ? '→' : '←') : (m[2] === '+' ? '↓' : '↑');
+    return `${stick} ${dir}`;
+  }
+  const KEY_NAMES = { ' ': 'Espace', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Shift: 'Maj', Control: 'Ctrl', Alt: 'Alt', AltGraph: 'Alt Gr', Enter: 'Entrée', Meta: 'Cmd', CapsLock: 'Verr. maj' };
+  const keyLabel = k => (k == null ? '—' : KEY_NAMES[k] || (k.length === 1 ? k.toUpperCase() : k));
+
+  function updatePadStatus(gp) {
+    const type = gp ? padType(gp.id) : null;
+    if (type === pad.type && (gp ? gp.id : '') === pad.id) return;
+    pad.type = type; pad.id = gp ? gp.id : '';
+    const el = document.querySelector('#cr-padstatus');
+    if (el) { el.hidden = !gp; el.textContent = gp ? `🎮 Manette ${PAD_NAMES[type]} connectée` : ''; }
+    renderHints();
+    if (controlsOpen) renderBinds();
+  }
+  function pollPad() {
+    const gp = getPad();
+    updatePadStatus(gp);
+    const now = {};
+    for (const [a] of ACTIONS) now[a] = !!gp && controls().pad[a].some(c => readPad(gp, c));
+    if (!controlsOpen) for (const [a] of ACTIONS) if (now[a] && !pad.down[a]) {
+      if (a === 'reset') reset();
+      else if (a === 'mute') toggleMute();
+      else { if (a === 'jump' && !held.jump) jumpPressed = true; if (a === 'dash' && !held.dash) dashPressed = true; if (state === 'title') start(); }
+    }
+    pad.down = controlsOpen ? {} : now;
+    if (capture && capture.dev === 'pad' && gp) capturePad(gp);
+  }
+  function rumble(ms, strong, weak) {
+    const gp = getPad();
+    try { gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch {}
+  }
+  window.addEventListener('gamepadconnected', () => updatePadStatus(getPad()));
+  window.addEventListener('gamepaddisconnected', () => updatePadStatus(getPad()));
+  function gatherInput() {
+    const d = pad.down;
+    return {
+      left: held.left || !!d.left, right: held.right || !!d.right, up: held.up || !!d.up, down: held.down || !!d.down,
+      jump: held.jump || !!d.jump, jumpPressed, dashPressed,
+    };
+  }
+
+  // ---------- Aides de l'écran titre et libellés ----------
+  function renderHints() {
+    const ul = document.querySelector('.cr-keys');
+    if (!ul) return;
+    const usePad = !!pad.type, dev = usePad ? 'pad' : 'kb', lab = usePad ? (c => padLabel(c)) : keyLabel;
+    const c = controls()[dev];
+    const kbd = s => `<kbd>${s.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</kbd>`;
+    const list = a => c[a].filter(Boolean).map(x => kbd(lab(x))).join(' / ') || kbd('—');
+    const move = [0, 1].filter(i => c.left[i] || c.right[i]).map(i => kbd(lab(c.left[i])) + kbd(lab(c.right[i]))).join(' ou ');
+    ul.innerHTML = `<li>${move} courir</li><li>${list('jump')} sauter · contre un mur : saut mural</li><li>${list('dash')} dash, dans 8 directions</li>`;
+    const hint = document.querySelector('#cr-padhint');
+    if (hint) hint.hidden = usePad || !navigator.getGamepads;
+    const rk = controls().kb.reset[0] || controls().kb.reset[1];
+    ui.reset.textContent = rk ? `RESET (${keyLabel(rk)})` : 'RESET';
+    ui.again.textContent = rk ? `Rejouer (${keyLabel(rk)})` : 'Rejouer';
+  }
+
+  // ---------- Fenêtre « Commandes » : réattribution ----------
+  const modal = document.querySelector('#cr-controls');
+  const bindBody = document.querySelector('#cr-binds-body');
+  const bindMsg = document.querySelector('#cr-controls-msg');
+  let capture = null, captureBaseline = null, msgTimer = null;
+  function say(text) { bindMsg.textContent = text; clearTimeout(msgTimer); msgTimer = setTimeout(() => (bindMsg.textContent = ''), 3500); }
+  function renderBinds() {
+    if (!bindBody) return;
+    document.querySelector('#cr-controls-profile').textContent = save.name;
+    document.querySelector('#cr-pad-type').textContent = pad.type ? `(${PAD_NAMES[pad.type]})` : '(non détectée)';
+    bindBody.innerHTML = ACTIONS.map(([a, name]) => `<tr><th scope="row">${name}</th>${
+      ['kb', 'pad'].map(dev => [0, 1].map(i => {
+        const code = controls()[dev][a][i];
+        const waiting = capture && capture.a === a && capture.dev === dev && capture.slot === i;
+        const label = waiting ? (dev === 'kb' ? 'Appuie…' : 'Bouton…') : dev === 'kb' ? keyLabel(code) : padLabel(code);
+        return `<td><button type="button" class="cr-bind${waiting ? ' is-waiting' : ''}${code ? '' : ' is-empty'}" data-a="${a}" data-dev="${dev}" data-slot="${i}" aria-label="${name}, ${dev === 'kb' ? 'clavier' : 'manette'} ${i + 1} : ${waiting ? 'en attente' : label}">${label}</button></td>`;
+      }).join('')).join('')}</tr>`).join('');
+    const missing = ['left', 'right', 'jump', 'dash'].filter(a => !controls().kb[a].some(Boolean)).map(a => ACTIONS.find(x => x[0] === a)[1]);
+    document.querySelector('#cr-controls-warn').textContent = missing.length ? `⚠ Sans touche clavier : ${missing.join(', ')}` : '';
+  }
+  function assign(a, dev, slot, code) {
+    const map = controls()[dev];
+    if (code) {
+      for (const [b] of ACTIONS) for (let i = 0; i < 2; i++) {
+        if ((b !== a || i !== slot) && map[b][i] === code) {
+          map[b][i] = null;
+          if (b !== a) say(`« ${dev === 'kb' ? keyLabel(code) : padLabel(code)} » retiré de « ${ACTIONS.find(x => x[0] === b)[1]} ».`);
+        }
+      }
+    }
+    map[a][slot] = code;
+    persist(); capture = null; releaseAll(); renderBinds(); renderHints();
+  }
+  function startCapture(btn) {
+    capture = { a: btn.dataset.a, dev: btn.dataset.dev, slot: +btn.dataset.slot };
+    const gp = getPad();
+    captureBaseline = gp ? { b: gp.buttons.map(b => b.pressed || b.value > .5), a: gp.axes.map(v => Math.abs(v) > .6) } : null;
+    renderBinds();
+    bindBody.querySelector('.is-waiting')?.focus();
+    if (capture.dev === 'pad' && !gp) say('Aucune manette détectée : appuie sur un bouton de ta manette pour la connecter.');
+  }
+  function capturePad(gp) {
+    if (!captureBaseline) { captureBaseline = { b: gp.buttons.map(b => b.pressed || b.value > .5), a: gp.axes.map(v => Math.abs(v) > .6) }; return; }
+    for (let i = 0; i < gp.buttons.length; i++) {
+      const on = gp.buttons[i].pressed || gp.buttons[i].value > .5;
+      if (on && !captureBaseline.b[i]) return assign(capture.a, 'pad', capture.slot, `b${i}`);
+      if (!on) captureBaseline.b[i] = false;
+    }
+    for (let i = 0; i < gp.axes.length; i++) {
+      const v = gp.axes[i];
+      if (Math.abs(v) > .6 && !captureBaseline.a[i]) return assign(capture.a, 'pad', capture.slot, `a${i}${v > 0 ? '+' : '-'}`);
+      if (Math.abs(v) < .3) captureBaseline.a[i] = false;
+    }
+  }
+  function openControls() {
+    controlsOpen = true; releaseAll(); capture = null;
+    modal.hidden = false; renderBinds();
+    document.querySelector('#cr-controls-done').focus();
+  }
+  function closeControls() {
+    controlsOpen = false; capture = null; modal.hidden = true; releaseAll();
+    document.querySelector('#cr-controls-open').focus();
+  }
+  // capture clavier : écouté avant tout le reste
+  window.addEventListener('keydown', e => {
+    if (!controlsOpen) return;
+    if (!capture) { if (e.key === 'Escape') { e.preventDefault(); closeControls(); } return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.key === 'Escape') { capture = null; renderBinds(); return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') return assign(capture.a, capture.dev, capture.slot, null);
+    if (capture.dev !== 'kb') return;
+    if (e.key === 'Tab' || e.key === 'Dead' || e.key === 'Unidentified') { say('Cette touche ne peut pas être utilisée.'); return; }
+    assign(capture.a, 'kb', capture.slot, normKey(e));
+  }, true);
+  if (modal) {
+    bindBody.addEventListener('click', e => { const b = e.target.closest('.cr-bind'); if (b) startCapture(b); });
+    modal.addEventListener('pointerdown', e => { if (e.target === modal) closeControls(); });
+    document.querySelector('#cr-controls-open').addEventListener('click', openControls);
+    document.querySelector('#cr-controls-close').addEventListener('click', closeControls);
+    document.querySelector('#cr-controls-done').addEventListener('click', closeControls);
+    document.querySelector('#cr-controls-default').addEventListener('click', () => {
+      save.controls = cloneControls(); persist(); capture = null; releaseAll(); renderBinds(); renderHints(); say('Commandes par défaut rétablies.');
+    });
+  }
+
   // boutons tactiles
   // croix directionnelle : une seule zone tactile, 8 directions selon la position du pouce
   const dpad = document.querySelector('.cr-dpad');
@@ -222,7 +426,7 @@
         if ([-1, -2, -3].includes(oct)) want.up = true;
       }
       for (const k in want) {
-        if (want[k] && !held[k]) pressAction(k); else if (!want[k] && held[k]) releaseAction(k);
+        if (want[k] && !touch[k]) pressAction(k); else if (!want[k] && touch[k]) releaseAction(k);
         dirBtns[k].classList.toggle('on', want[k]);
       }
     };
@@ -318,7 +522,7 @@
 
   function finish() {
     recordSplit(2);
-    state = 'done'; sfx.finish();
+    state = 'done'; sfx.finish(); rumble(400, .5, .5);
     const total = splits[2], prev = save.pb && save.pb.total, isPB = !save.pb || total < save.pb.total;
     if (isPB) save.pb = { total, splits: splits.slice() };
     persist();
@@ -353,7 +557,7 @@
       return;
     }
 
-    const input = { ...held, jumpPressed, dashPressed };
+    const input = gatherInput();
     jumpPressed = dashPressed = false;
     const wasDashing = p.dashTimer > 0;
     E.step(room, rs, p, input);
@@ -367,9 +571,10 @@
       if (ev === 'super' || ev === 'hyper') { squash = -.3; shake = ev === 'hyper' ? .12 : .06; burst(p.x + P.w / 2, p.y + P.h, ev === 'hyper' ? ['#D47A6A', '#F2C14E', '#F2F4F7'] : ['#D47A6A', '#F2F4F7'], ev === 'hyper' ? 16 : 10, 140, 0); }
       if (ev === 'jump' || ev === 'walljump') { squash = -.25; burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA'], 5, 50, 0); }
       if (ev === 'land') { squash = .25; burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA', '#8FB3E8'], 6, 60, 0); }
-      if (ev === 'dash') { shake = .08; burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#F2F4F7'], 8, 90, 0); }
+      if (ev === 'dash') { rumble(70, .15, .35); shake = .08; burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#F2F4F7'], 8, 90, 0); }
       if (ev === 'crystal' || ev === 'spring') burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#D7E5FA', '#F2C14E'], 12, 120, 0);
       if (ev === 'die') {
+        rumble(220, .7, .5);
         deaths++; deathTimer = .42; shake = .25;
         burst(p.x + P.w / 2, p.y + P.h / 2, ['#D9A35F', '#FBF7F0', '#B7743F', '#D47A6A'], 22, 170, 0);
         renderSplits();
@@ -518,7 +723,9 @@
   function loop(now) {
     const frame = Math.min(.1, (now - last) / 1000); last = now;
     if (!document.hidden) {
-      acc += frame;
+      pollPad();
+      if (controlsOpen) acc = 0; // jeu en pause pendant le réglage des commandes
+      acc += controlsOpen ? 0 : frame;
       while (acc >= DT) { update(); acc -= DT; }
       render(now); updateTimer();
     }
@@ -545,5 +752,6 @@
   };
 
   reset();
+  renderHints();
   requestAnimationFrame(loop);
 })();
