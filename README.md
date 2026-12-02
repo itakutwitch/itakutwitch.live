@@ -9,6 +9,8 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - `style.css` : design responsive
 - `script.js` : menu mobile + animations d'apparition
 - `player.js` : lecteur cassette (en bas à gauche, sur les deux pages)
+- `ressources/logo/` : la chouette effraie en pixel art (SVG 34×34 + PNG 272 px)
+- `favicon.ico`, `favicon.png`, `apple-touch-icon.png` : icônes du site (chouette)
 - `ressources/` : photos (WebP), visuels des jeux, `og-image.jpg` (aperçu des liens sur Discord / Twitter)
 
 ## Mettre à jour
@@ -17,5 +19,5 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - **Nouveau speedrun** : copier un bloc `<article class="run-card">` dans `speedrun.html`, image en `.webp` dans `ressources/speedruns/`.
 - **Ko-fi** : section `#soutenir` d'`index.html` (animation : `ressources/kofi.webp`) et liste `#reseaux`.
 - **Musique** : déposer les .mp3 dans `ressources/musique/` puis les ajouter dans la liste `PLAYLIST` en haut de `player.js` (titre, artiste, chemin). Uniquement de la musique que tu as le droit de diffuser. « Nuit de pixels » est une démo originale, libre à toi de la garder ou de la retirer.
-- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=6` dans les deux pages pour forcer le rechargement chez les visiteurs.
+- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=7` dans les deux pages pour forcer le rechargement chez les visiteurs.
 - **Nouveau cast** : copier un bloc `<article class="cast-card">` dans `speedrun.html`.

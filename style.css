@@ -545,3 +545,8 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--coral);outline-offs
 .cp-list button:hover,.cp-list .is-current{color:var(--coral)}
 @media(max-width:560px){.cp{left:14px;bottom:14px}.cp-cassette{width:64px;height:40px}.cp-panel{bottom:54px;width:min(300px,calc(100vw - 28px))}}
 @media(prefers-reduced-motion:reduce){.cp-toggle,.cp-panel{animation:none}.cp.is-playing .cp-fa,.cp.is-playing .cp-fb,.cp.is-playing .cp-notes b{animation:none}}
+
+/* ===== LOGO CHOUETTE ===== */
+.brand-owl{width:34px;height:34px;image-rendering:pixelated;margin-right:8px;filter:drop-shadow(3px 3px 0 rgba(212,122,106,.55));transition:transform .2s steps(2)}
+.brand:hover .brand-owl{transform:rotate(-8deg) translateY(-2px)}
+footer .brand-owl{width:34px;height:34px}
