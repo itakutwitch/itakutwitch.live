@@ -16,8 +16,6 @@
   const SKIN_UNLOCK_TIME = 60;
   // ⚙️ Temps à battre pour débloquer la chouette en or (en secondes). 30 = 0:30.
   const SKIN_GOLD_TIME = 30;
-  // ⚙️ Temps à battre pour débloquer la chouette au ruban rose (en secondes). 300 = 5:00.
-  const SKIN_RIBBON_TIME = 300;
 
   // ⚙️ Pièce secrète du 1·1 (entrée : le mur à gauche du départ)
   const SECRET_NAME = 'iTaKuTwitch';
@@ -29,11 +27,10 @@
   const ready = i => i && i.complete && i.naturalWidth > 0; // image chargée et valide (pas « cassée »)
   const SKINS = {
     default: { name: 'Effraie', normal: img('ressources/jeu/owl-17.png'), nodash: img('ressources/jeu/owl-17-nodash.png') },
-    ribbon: { name: 'Chouette au ruban', the: 'La chouette au ruban', normal: img('ressources/jeu/owl-17-ribbon.png'), nodash: img('ressources/jeu/owl-17-ribbon-nodash.png') },
     blue: { name: 'Effraie bleue', the: "L'effraie bleue", normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png'), dashWord: 'grise', dashColor: '#B9BEC8' },
     gold: { name: 'Chouette en or', the: 'La chouette en or', normal: img('ressources/jeu/owl-17-gold.png'), nodash: img('ressources/jeu/owl-17-gold-nodash.png'), dashWord: 'terne', dashColor: '#B8A47E' },
   };
-  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) ? save.skin : 'default'];
+  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) && SKINS[save.skin] ? save.skin : 'default'];
 
   // ---------- Palettes par niveau ----------
   const PAL = [
@@ -112,7 +109,7 @@
     // reprise de l'ancienne sauvegarde (avant les profils) dans le profil 1
     try { const old = JSON.parse(localStorage.getItem(STORE_KEY)); if (old) Object.assign(store.profiles[0], { pb: old.pb || null, golds: old.golds || [null, null, null] }); } catch {}
   }
-  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; if (!pr.skin) pr.skin = 'default'; pr.controls = fixControls(pr.controls); });
+  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; pr.unlocked = pr.unlocked.filter(k => k !== 'ribbon'); if (!pr.skin || pr.skin === 'ribbon') pr.skin = 'default'; pr.controls = fixControls(pr.controls); });
   let save = store.profiles[store.active];
   const persist = () => { try { localStorage.setItem(PROFILES_KEY, JSON.stringify(store)); } catch {} };
   persist();
@@ -182,8 +179,8 @@
   // ---------- Skins ----------
   const skinBtns = [...document.querySelectorAll('.cr-skin')];
   const skinHint = document.querySelector('#cr-skin-hint');
-  const SKIN_TIMES = { ribbon: () => SKIN_RIBBON_TIME, blue: () => SKIN_UNLOCK_TIME, gold: () => SKIN_GOLD_TIME };
-  const SECRET_SKINS = ['ribbon', 'blue', 'gold']; // du plus facile au plus dur
+  const SKIN_TIMES = { blue: () => SKIN_UNLOCK_TIME, gold: () => SKIN_GOLD_TIME };
+  const SECRET_SKINS = ['blue', 'gold']; // du plus facile au plus dur
   const timeLabel = s => fmt(s).replace(/\.00$/, '');
   function renderSkins() {
     skinBtns.forEach(b => {
@@ -876,13 +873,17 @@
   }
 
   function updateTimer() {
-    ui.timer.textContent = fmt(state === 'done' ? splits[2] : time);
-    ui.timer.classList.toggle('is-paused', state === 'play' && room.secret);
+    // Affichage fluide : on ajoute le temps écoulé depuis la dernière étape de calcul (≤ 1/60 s).
+    // Sans ça, sur un écran 120/144 Hz le chrono répète la même valeur plusieurs images puis saute.
+    const running = state === 'play' && !room.secret && !controlsOpen;
+    const shown = state === 'done' ? splits[2] : time + (running ? Math.min(acc, DT) : 0);
+    ui.timer.textContent = fmt(shown);
+    ui.timer.classList.toggle('is-paused', state === 'play' && !!room.secret);
     ui.timer.classList.toggle('is-done', state === 'done');
-    if (ref && state === 'play') {
+    if (ref && running) {
       const lvl = room.level;
-      if (splits[lvl] == null) {
-        const el = ui.splits[lvl].querySelector('.cr-split-delta'), d = time - ref.splits[lvl];
+      if (lvl < 3 && splits[lvl] == null) {   // pas d'écart « en direct » dans la pièce secrète
+        const el = ui.splits[lvl].querySelector('.cr-split-delta'), d = shown - ref.splits[lvl];
         if (d > 0) { el.textContent = fmtDelta(d); el.className = 'cr-split-delta behind live'; }
         else if (el.classList.contains('live')) { el.textContent = ''; el.className = 'cr-split-delta'; }
       }
