@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Chouette Run : le mini-jeu speedrun d'iTaKu. Fais voler la chouette à travers 3 zones et bats ton PB.">
+  <title>Chouette Run — le mini-jeu d'iTaKu</title>
+  <meta name="theme-color" content="#0B1018">
+  <meta property="og:site_name" content="iTaKuTwitch">
+  <meta property="og:title" content="Chouette Run — le mini-jeu speedrun d'iTaKu">
+  <meta property="og:description" content="Fais voler la chouette à travers 3 zones, chrono et splits façon LiveSplit. Tu bats mon temps ?">
+  <meta property="og:url" content="https://itakutwitch.live/jeu.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:image" content="https://itakutwitch.live/ressources/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://itakutwitch.live/jeu.html">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/ressources/logo/itaku-logo.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=8">
+</head>
+<body class="page-jeu">
+  <div class="bg-grid"></div>
+  <div class="blue-glow glow-a"></div>
+  <div class="blue-glow glow-b"></div>
+
+  <header class="nav">
+    <a class="brand" href="index.html#accueil">
+      <img class="brand-owl" src="ressources/logo/itaku-logo.svg" alt="" width="34" height="34"><span>iTaKu</span><small>Twitch</small>
+    </a>
+    <nav>
+      <a href="index.html#accueil">Accueil</a>
+      <a href="index.html#apropos">À propos</a>
+      <a href="index.html#stream">Stream</a>
+      <a href="index.html#videos">Vidéos</a>
+      <a href="speedrun.html">Speedrun</a>
+      <a href="jeu.html" class="active">Jeu</a>
+      <a href="index.html#reseaux">Réseaux</a>
+      <a href="index.html#soutenir">Soutenir</a>
+    </nav>
+    <a class="nav-cta" href="https://www.twitch.tv/itakutwitch" target="_blank" rel="noopener">Twitch ↗</a>
+    <button class="menu-btn" aria-label="Ouvrir le menu" aria-expanded="false">☰</button>
+  </header>
+
+  <main>
+    <section class="section game-section">
+      <div class="section-label">MINI-JEU / SPEEDRUN</div>
+      <div class="section-heading">
+        <h2>Chouette<br><span>Run.</span></h2>
+        <p>
+          Fais voler la chouette à travers la forêt, le vieux clocher et le ciel étoilé.
+          Le parcours est le même pour tout le monde : à toi d'optimiser ta route et de battre ton PB.
+        </p>
+      </div>
+
+      <div class="cr-layout">
+        <div class="cr-frame">
+          <canvas id="cr-canvas" tabindex="0" aria-label="Chouette Run : appuie sur Espace ou touche l'écran pour voler"></canvas>
+
+          <div class="cr-overlay" id="cr-title">
+            <span class="cr-kicker"><i></i> APPUIE POUR DÉMARRER LE CHRONO</span>
+            <strong>CHOUETTE RUN</strong>
+            <p><b>Espace</b>, <b>↑</b> ou <b>toucher l'écran</b> : battre des ailes<br>
+               <b>Maintenir</b> : planer · Les <span class="cr-ring-ico">◎</span> donnent un coup de vent</p>
+          </div>
+
+          <div class="cr-hover" id="cr-hover" hidden>Retour au checkpoint · appuie pour repartir</div>
+          <div class="cr-banner" id="cr-banner" aria-live="polite"></div>
+
+          <div class="cr-overlay cr-done" id="cr-done" hidden>
+            <span class="cr-kicker"><i></i> RUN TERMINÉ</span>
+            <strong id="cr-done-time">0:00.00</strong>
+            <p id="cr-done-msg"></p>
+            <div class="cr-done-actions">
+              <button class="btn primary" type="button" id="cr-again">Rejouer (R)</button>
+              <button class="btn ghost" type="button" id="cr-copy">Copier mon temps</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="cr-splits" aria-label="Chrono et splits">
+          <div class="cr-splits-head"><span class="cr-kicker"><i></i> SPLITS</span><span>PB</span></div>
+          <div class="cr-split" data-gold="0"><span class="cr-split-name">1 · Forêt</span><span class="cr-split-delta"></span><span class="cr-split-time">—</span></div>
+          <div class="cr-split" data-gold="0"><span class="cr-split-name">2 · Vieux clocher</span><span class="cr-split-delta"></span><span class="cr-split-time">—</span></div>
+          <div class="cr-split" data-gold="0"><span class="cr-split-name">3 · Ciel étoilé</span><span class="cr-split-delta"></span><span class="cr-split-time">—</span></div>
+          <div class="cr-timer" id="cr-timer" aria-live="off">0:00.00</div>
+          <dl class="cr-stats">
+            <div><dt>Record perso</dt><dd id="cr-pb">—</dd></div>
+            <div><dt>Somme des meilleurs</dt><dd id="cr-sob">—</dd></div>
+            <div><dt>Chutes</dt><dd id="cr-deaths">0</dd></div>
+          </dl>
+          <div class="cr-buttons">
+            <button class="cr-small" type="button" id="cr-reset">RESET (R)</button>
+            <button class="cr-small" type="button" id="cr-mute" aria-pressed="false">SON : ON</button>
+          </div>
+        </aside>
+      </div>
+
+      <p class="cr-note">Ton record, tes splits et tes meilleurs segments sont gardés dans ce navigateur. Fais une capture de ton temps et montre-le sur le stream !</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="brand"><img class="brand-owl" src="ressources/logo/itaku-logo.svg" alt="" width="34" height="34"><span>iTaKu</span><small>Twitch</small></div>
+    <p>© <span id="year"></span> iTaKuTwitch — Tous droits réservés.</p>
+    <a href="#">Retour en haut ↑</a>
+  </footer>
+
+  <script src="script.js?v=8"></script>
+  <script src="game.js?v=8"></script>
+  <script src="player.js?v=8"></script>
+</body>
+</html>
