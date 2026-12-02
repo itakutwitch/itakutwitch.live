@@ -22,6 +22,7 @@
   // ---------- Images ----------
   const img = src => { const i = new Image(); i.src = src; return i; };
   const npcImg = img('ressources/jeu/itaku-npc.png');
+  const ready = i => i && i.complete && i.naturalWidth > 0; // image chargée et valide (pas « cassée »)
   const SKINS = {
     default: { name: 'Effraie', normal: img('ressources/jeu/owl-17.png'), nodash: img('ressources/jeu/owl-17-nodash.png') },
     blue: { name: 'Effraie bleue', normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png') },
@@ -465,6 +466,7 @@
 
   // ---------- État de la partie ----------
   let state, roomIndex, room, rs, p, time, splits, deaths, deathTimer, particles, trail, shake, squash, ref, bgCache, roomTime;
+  let crouch = 0, crouchWanted = false; // écrasement quand on appuie sur bas au sol
 
   // ---------- Pièce secrète + dialogue ----------
   const dlg = { open: false, typing: false, shown: 0, seen: false };
@@ -511,6 +513,7 @@
   }
 
   function reset() {
+    crouch = 0; crouchWanted = false;
     if (typeof closeDialog === 'function') closeDialog();
     if (typeof dlg === 'object') dlg.seen = false;
     state = 'title'; time = 0; splits = []; deaths = 0; deathTimer = 0; particles = []; shake = 0; squash = 0;
@@ -605,6 +608,11 @@
     }
 
     const input = gatherInput();
+    // squish : bas maintenu au sol (purement visuel, la hitbox ne change pas)
+    const wantCrouch = input.down && p.onGround && p.dashTimer <= 0;
+    if (wantCrouch && !crouchWanted) burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA', '#8FB3E8'], 4, 40, 0);
+    crouchWanted = wantCrouch;
+    crouch += ((wantCrouch ? 1 : 0) - crouch) * .35;
     jumpPressed = dashPressed = false;
     const wasDashing = p.dashTimer > 0;
     E.step(room, rs, p, input);
@@ -764,7 +772,7 @@
     const face = p.x + P.w / 2 < n.x ? -1 : 1;
     ctx.save(); ctx.translate(Math.round(n.x), n.y - 30);
     if (face < 0) ctx.scale(-1, 1);
-    if (npcImg.complete) ctx.drawImage(npcImg, frame * 20, 0, 20, 30, -10, 0, 20, 30);
+    if (ready(npcImg)) ctx.drawImage(npcImg, frame * 20, 0, 20, 30, -10, 0, 20, 30);
     ctx.restore();
     // bulle « ! » tant qu'on ne lui a pas parlé
     if (!dlg.seen) {
@@ -821,15 +829,16 @@
     if (deathTimer > 0) return;
     for (const tr of trail) {
       ctx.globalAlpha = tr.life / .22 * .5;
-      ctx.drawImage(skinOf().nodash, Math.round(tr.x + P.w / 2 - 8.5), Math.round(tr.y + P.h - 17));
+      if (ready(skinOf().nodash)) ctx.drawImage(skinOf().nodash, Math.round(tr.x + P.w / 2 - 8.5), Math.round(tr.y + P.h - 17));
     }
     ctx.globalAlpha = 1;
     const sprite = p.dashes > 0 ? skinOf().normal : skinOf().nodash;
-    const sw = Math.round(17 * (1 + squash)), sh = Math.round(17 * (1 - squash));
+    const sw = Math.round(17 * (1 + squash) * (1 + .24 * crouch)), sh = Math.round(17 * (1 - squash) * (1 - .32 * crouch));
     const cx = Math.round(p.x + P.w / 2), by = Math.round(p.y + P.h);
     ctx.save(); ctx.translate(cx, by);
     if (p.facing < 0) ctx.scale(-1, 1);
-    ctx.drawImage(sprite, -Math.round(sw / 2), -sh, sw, sh);
+    if (ready(sprite)) ctx.drawImage(sprite, -Math.round(sw / 2), -sh, sw, sh);
+    else { ctx.fillStyle = '#D9A35F'; ctx.fillRect(-Math.round(sw / 2), -sh, sw, sh); } // secours si l'image manque
     ctx.restore();
   }
 
@@ -863,15 +872,16 @@
   // ---------- Boucle à pas fixe (60 Hz) ----------
   let last = performance.now(), acc = 0;
   function loop(now) {
+    requestAnimationFrame(loop); // on planifie l'image suivante d'abord : une erreur ne peut plus figer le jeu
     const frame = Math.min(.1, (now - last) / 1000); last = now;
-    if (!document.hidden) {
+    if (document.hidden) return;
+    try {
       pollPad();
       if (controlsOpen) acc = 0; // jeu en pause pendant le réglage des commandes
       acc += controlsOpen ? 0 : frame;
       while (acc >= DT) { update(); acc -= DT; }
-      render(now); updateTimer();
-    }
-    requestAnimationFrame(loop);
+    } catch (err) { acc = 0; console.error('[Chouette Run] mise à jour', err); }
+    try { render(now); updateTimer(); } catch (err) { console.error('[Chouette Run] affichage', err); try { ctx.restore(); } catch {} }
   }
   document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
 
