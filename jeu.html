@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -85,6 +85,19 @@
             </div>
           </div>
           <div class="cr-banner" id="cr-banner" aria-live="polite"></div>
+          <div class="cr-replay" id="cr-replay" hidden>
+            <span class="cr-replay-label"><i></i> REPLAY · <span class="cr-replay-name"></span></span>
+            <div class="cr-replay-btns">
+              <button type="button" data-rp="pause" aria-label="Pause">❚❚</button>
+              <button type="button" data-rp="step" title="Image suivante (en pause)" aria-label="Image suivante">⏭</button>
+              <button type="button" data-speed="0.25">×¼</button>
+              <button type="button" data-speed="0.5">×½</button>
+              <button type="button" data-speed="1">×1</button>
+              <button type="button" data-speed="2">×2</button>
+              <button type="button" data-rp="restart" title="Revoir depuis le début" aria-label="Revoir depuis le début">↺</button>
+              <button type="button" data-rp="quit" class="cr-replay-quit">Quitter</button>
+            </div>
+          </div>
 
           <div class="cr-overlay cr-done" id="cr-done" hidden>
             <span class="cr-kicker"><i></i> RUN TERMINÉ</span>
@@ -141,6 +154,13 @@
             <button type="button" class="cr-skin is-locked" data-skin="gold"><img src="ressources/jeu/owl-17-gold.png" alt="" width="17" height="17"><span class="cr-skin-name">???</span><b class="cr-lock" aria-hidden="true">🔒</b></button>
           </div>
           <p class="cr-skin-hint" id="cr-skin-hint"></p>
+          <div class="cr-ghost" id="cr-ghost" aria-label="Fantôme">
+            <span class="cr-skins-label">FANTÔME</span>
+            <button type="button" data-ghost="none" class="is-on">Aucun</button>
+            <button type="button" data-ghost="pb" disabled>Mon record</button>
+            <button type="button" data-ghost="other" hidden>👻 <span></span></button>
+            <p class="cr-ghost-hint"></p>
+          </div>
         </aside>
       </div>
 
@@ -178,7 +198,7 @@
         <p class="cr-board-status" id="cr-board-status" aria-live="polite"></p>
         <ol class="cr-board-list" id="cr-board-list"></ol>
         <p class="cr-board-me" id="cr-board-me"></p>
-        <p class="cr-board-note">Connecte-toi avec Twitch : à la fin de chaque run, le serveur rejoue ta partie touche par touche pour vérifier ton temps avant de l'ajouter au classement. Pas de triche possible 🦉</p>
+        <p class="cr-board-note">Connecte-toi avec Twitch : à la fin de chaque run, le serveur rejoue ta partie touche par touche pour vérifier ton temps avant de l'ajouter au classement. Pas de triche possible 🦉<br>▶ regarde un run en entier · 👻 cours contre lui en fantôme.</p>
       </section>
 
       <p class="cr-note">Ton record, tes splits et tes meilleurs segments sont gardés dans ce navigateur, avec 2 profils pour jouer à deux sur le même ordi. Fais une capture de ton temps et montre-le sur le stream !</p>
@@ -191,12 +211,12 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=26"></script>
-  <script src="engine.js?v=26"></script>
-  <script src="game.js?v=26"></script>
+  <script src="script.js?v=27"></script>
+  <script src="engine.js?v=27"></script>
+  <script src="game.js?v=27"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="supabase-config.js?v=26"></script>
-  <script src="board.js?v=26"></script>
-  <script src="player.js?v=26"></script>
+  <script src="supabase-config.js?v=27"></script>
+  <script src="board.js?v=27"></script>
+  <script src="player.js?v=27"></script>
 </body>
 </html>

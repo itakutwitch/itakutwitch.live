@@ -94,7 +94,7 @@
 
   // ---------- Classement ----------
   async function loadBoard() {
-    const cols = 'rang, user_id, twitch_name, twitch_avatar, total_ms, deaths, skin, created_at';
+    const cols = 'rang, id, user_id, twitch_name, twitch_avatar, total_ms, deaths, skin, created_at';
     const { data, error } = await sb.from('leaderboard').select(cols).eq('game_version', E.VERSION).order('total_ms', { ascending: true }).order('created_at', { ascending: true }).limit(10);
     if (error) { setStatus('Classement indisponible pour le moment.'); return; }
     el.list.replaceChildren();
@@ -118,7 +118,35 @@
     li.append(who);
     li.append(node('span', 'cr-board-deaths', `${r.deaths} ☠`));
     li.append(node('span', 'cr-board-time', fmtMs(r.total_ms)));
+    const acts = node('span', 'cr-board-acts');
+    const watchBtn = node('button', 'cr-board-act', '▶'); watchBtn.type = 'button';
+    watchBtn.title = `Regarder le run de ${r.twitch_name}`; watchBtn.setAttribute('aria-label', watchBtn.title);
+    const ghostBtn = node('button', 'cr-board-act', '👻'); ghostBtn.type = 'button';
+    ghostBtn.title = `Courir contre le fantôme de ${r.twitch_name}`; ghostBtn.setAttribute('aria-label', ghostBtn.title);
+    watchBtn.addEventListener('click', () => useRun(r, 'watch', watchBtn));
+    ghostBtn.addEventListener('click', () => useRun(r, 'ghost', ghostBtn));
+    acts.append(watchBtn, ghostBtn);
+    li.append(acts);
     return li;
+  }
+
+  // ---------- Replays et fantômes : on récupère les touches du run ----------
+  const inputsCache = new Map();
+  async function useRun(r, mode, btn) {
+    const game = window.ChouetteGame;
+    if (!game || r.id == null) return;
+    btn.disabled = true;
+    try {
+      let inputs = inputsCache.get(r.id);
+      if (!inputs) {
+        const { data, error } = await sb.from('runs').select('inputs').eq('id', r.id).maybeSingle();
+        if (error || !data) { setStatus('Impossible de charger ce run.'); return; }
+        inputs = data.inputs; inputsCache.set(r.id, inputs);
+      }
+      const payload = { inputs, name: r.twitch_name, skin: r.skin };
+      if (mode === 'watch') { if (!game.watch(payload)) setStatus('Ce run ne peut pas être rejoué.'); }
+      else game.setGhost(payload);
+    } finally { btn.disabled = false; }
   }
 
   // ---------- Démarrage ----------

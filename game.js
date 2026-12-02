@@ -30,7 +30,9 @@
     blue: { name: 'Effraie bleue', the: "L'effraie bleue", normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png'), dashWord: 'grise', dashColor: '#B9BEC8' },
     gold: { name: 'Chouette en or', the: 'La chouette en or', normal: img('ressources/jeu/owl-17-gold.png'), nodash: img('ressources/jeu/owl-17-gold-nodash.png'), dashWord: 'terne', dashColor: '#B8A47E' },
   };
-  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) && SKINS[save.skin] ? save.skin : 'default'];
+  let replay = null;      // replay en cours (« Regarder ») : { masks, i, name, skin, speed, paused }
+  // en replay, on affiche le skin du joueur regardé
+  const skinOf = () => (replay ? SKINS[replay.skin] || SKINS.default : SKINS[save && save.unlocked.includes(save.skin) && SKINS[save.skin] ? save.skin : 'default']);
 
   // ---------- Palettes par niveau ----------
   const PAL = [
@@ -127,7 +129,8 @@
     if (i === store.active) return;
     if (state === 'play' && !confirmSwitch()) return;
     store.active = i; save = store.profiles[i]; persist();
-    renderProfiles(); reset(); canvas.focus();
+    if (ghostSrc && ghostSrc.local) ghostSrc = localGhost();
+    renderProfiles(); reset(); renderGhostUI(); canvas.focus();
   }
   // changer de profil en plein run abandonne le run en cours
   let switchArmed = 0;
@@ -165,7 +168,7 @@
       clearBtn.classList.add('is-armed'); clearBtn.textContent = 'Confirmer : effacer PB et golds ?';
       clearTimeout(clearArmed); clearArmed = setTimeout(disarmClear, 3000); return;
     }
-    save.golds = [null, null, null]; save.pb = null; persist();
+    save.golds = [null, null, null]; save.pb = null; delete save.pbRun; persist(); if (ghostSrc && ghostSrc.local) setGhost(null); renderGhostUI();
     if (state !== 'play') ref = null;
     ui.splits.forEach(el => (el.dataset.gold = '0'));
     disarmClear(); clearBtn.textContent = 'PB et golds effacés ✓';
@@ -504,6 +507,12 @@
   }
   // le run (chrono, morts, écrans, splits) vit dans le moteur partagé ; ces variables en sont le reflet
   let run = null, recording = [], lastRun = null;
+  // replay (« Regarder ») et fantôme : on rejoue des entrées enregistrées dans le moteur partagé
+  let ghostSrc = null;    // { inputs, name, skin, local? } : source choisie
+  let ghost = null;       // { masks, i, run, name, skin } : fantôme de la partie en cours
+  const replayEl = document.querySelector('#cr-replay');
+  const doneKicker = ui.done.querySelector('.cr-kicker');
+  const doneKickerText = doneKicker ? doneKicker.lastChild.textContent : '';
   function sync() {
     room = run.room; rs = run.rs; p = run.p; roomIndex = run.roomIndex;
     time = run.time; deaths = run.deaths; deathTimer = run.deathTimer; splits = run.splits;
@@ -515,7 +524,8 @@
   function enterSecret() { onRoomChange(); showBanner('???'); sfx.crystal(); }
   function exitSecret() { closeDialog(); onRoomChange(); }
 
-  function reset() {
+  function reset(keepReplay = false) {
+    if (!keepReplay) replay = null;
     crouch = 0; crouchWanted = false;
     if (typeof closeDialog === 'function') closeDialog();
     if (typeof dlg === 'object') dlg.seen = false;
@@ -523,6 +533,11 @@
     ref = save.pb ? { total: save.pb.total, splits: save.pb.splits.slice() } : null;
     jumpPressed = dashPressed = false;
     run = E.createRun(); recording = []; sync(); onRoomChange();
+    ghost = null;
+    if (ghostSrc && !replay) { try { ghost = { masks: E.decodeInputs(ghostSrc.inputs), i: 0, run: E.createRun(), name: ghostSrc.name, skin: ghostSrc.skin }; } catch { ghost = null; } }
+    ui.done.classList.remove('is-replay');
+    if (doneKicker) doneKicker.lastChild.textContent = doneKickerText;
+    renderReplayBar();
     ui.title.hidden = false; ui.done.hidden = true; ui.banner.classList.remove('show');
     ui.splits.forEach(el => (el.dataset.gold = '0'));
     renderSplits();
@@ -566,18 +581,20 @@
   }
 
   function recordSplit(level) {   // le temps du split est déjà posé par le run : ici on gère les golds
+    if (replay) return;
     const segT = splits[level] - (level ? splits[level - 1] : 0);
     if (save.golds[level] == null || segT < save.golds[level]) { save.golds[level] = segT; ui.splits[level].dataset.gold = '1'; }
     persist();
   }
 
   function finish() {
+    if (replay) return finishReplay();
     recordSplit(2);
     lastRun = { inputs: E.encodeInputs(recording), totalMs: Math.round(splits[2] * 1000), deaths, skin: save.skin, version: E.VERSION };
     document.dispatchEvent(new CustomEvent('chouette:run', { detail: lastRun }));
     state = 'done'; sfx.finish(); rumble(400, .5, .5);
     const total = splits[2], prev = save.pb && save.pb.total, isPB = !save.pb || total < save.pb.total;
-    if (isPB) save.pb = { total, splits: splits.slice() };
+    if (isPB) { save.pb = { total, splits: splits.slice() }; save.pbRun = { inputs: lastRun.inputs, version: E.VERSION, skin: save.skin }; }
     persist();
     ui.doneTime.textContent = fmt(total);
     ui.doneMsg.textContent = (isPB
@@ -602,6 +619,107 @@
     ui.done.hidden = false;
     burst(p.x + 5, p.y + 6, ['#D47A6A', '#D7E5FA', '#D9A35F', '#F2C14E'], 50, 220);
     renderSplits();
+    renderGhostUI();
+  }
+
+  function finishReplay() {
+    state = 'done'; sfx.finish();
+    ui.doneTime.textContent = fmt(splits[2]);
+    ui.doneMsg.textContent = `Run de ${replay.name} · ${deaths} mort${deaths > 1 ? 's' : ''}` + (save.pb ? ` · ${fmtDelta(splits[2] - save.pb.total)} sur ton PB` : '');
+    if (doneKicker) doneKicker.lastChild.textContent = ' FIN DU REPLAY';
+    ui.unlock.hidden = true;
+    const sub = document.querySelector('#cr-submit'); if (sub) sub.hidden = true;
+    ui.done.classList.remove('is-pb'); ui.done.classList.add('is-replay');
+    ui.done.hidden = false;
+    burst(p.x + 5, p.y + 6, ['#D47A6A', '#D7E5FA', '#D9A35F', '#F2C14E'], 50, 220);
+    renderSplits(); renderReplayBar();
+  }
+
+  // ---------- Regarder un run ----------
+  function watch(data) {
+    let masks;
+    try { masks = E.decodeInputs(data.inputs); } catch { return false; }
+    if (controlsOpen) closeControls();
+    replay = { masks, i: 0, name: String(data.name || '?').slice(0, 40), skin: SKINS[data.skin] ? data.skin : 'default', speed: replay ? replay.speed : 1, paused: false };
+    reset(true);
+    state = 'play'; ui.title.hidden = true;
+    showBanner(`Replay · ${replay.name}`);
+    renderSplits(); renderReplayBar();
+    return true;
+  }
+  function stopReplay() { if (replay) { reset(); canvas.focus(); } }
+  function renderReplayBar() {
+    if (!replayEl) return;
+    replayEl.hidden = !replay;
+    document.body.classList.toggle('cr-watching', !!replay);
+    if (!replay) return;
+    replayEl.querySelector('.cr-replay-name').textContent = replay.name;
+    const pp = replayEl.querySelector('[data-rp="pause"]');
+    pp.textContent = replay.paused ? '▶' : '❚❚'; pp.setAttribute('aria-label', replay.paused ? 'Lecture' : 'Pause');
+    replayEl.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('is-on', +b.dataset.speed === replay.speed));
+    replayEl.querySelector('[data-rp="step"]').disabled = !replay.paused || state !== 'play';
+  }
+  if (replayEl) replayEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !replay) return;
+    const act = b.dataset.rp;
+    if (b.dataset.speed) replay.speed = +b.dataset.speed;
+    else if (act === 'pause') { if (state === 'done') { watch({ inputs: E.encodeInputs(replay.masks), name: replay.name, skin: replay.skin }); return; } replay.paused = !replay.paused; }
+    else if (act === 'step') { if (replay.paused && state === 'play') { update(); } }
+    else if (act === 'restart') { watch({ inputs: E.encodeInputs(replay.masks), name: replay.name, skin: replay.skin }); return; }
+    else if (act === 'quit') { stopReplay(); return; }
+    renderReplayBar();
+  });
+
+  // ---------- Fantôme ----------
+  const ghostEl = document.querySelector('#cr-ghost');
+  function localGhost() { return save.pbRun && save.pbRun.version === E.VERSION ? { inputs: save.pbRun.inputs, name: save.name, skin: save.pbRun.skin, local: true } : null; }
+  function setGhost(src) {
+    ghostSrc = src;
+    if (state === 'title' && !replay) reset();   // prend effet tout de suite si le run n'a pas commencé
+    renderGhostUI();
+  }
+  function renderGhostUI() {
+    if (!ghostEl) return;
+    const lg = localGhost();
+    const btns = ghostEl.querySelectorAll('[data-ghost]');
+    btns.forEach(b => {
+      const k = b.dataset.ghost;
+      if (k === 'pb') b.disabled = !lg;
+      b.classList.toggle('is-on', k === 'none' ? !ghostSrc : k === 'pb' ? !!(ghostSrc && ghostSrc.local) : !!(ghostSrc && !ghostSrc.local));
+    });
+    const other = ghostEl.querySelector('[data-ghost="other"]');
+    other.hidden = !(ghostSrc && !ghostSrc.local);
+    if (ghostSrc && !ghostSrc.local) other.querySelector('span').textContent = ghostSrc.name;
+    const hint = ghostEl.querySelector('.cr-ghost-hint');
+    hint.textContent = ghostSrc ? (state === 'play' ? 'Le fantôme apparaîtra au prochain run (R).' : `Tu cours contre ${ghostSrc.local ? 'ton record' : ghostSrc.name}.`)
+      : lg ? '' : 'Finis un run pour courir contre ton record, ou choisis un fantôme dans le classement 👻';
+  }
+  if (ghostEl) ghostEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-ghost]'); if (!b || b.disabled) return;
+    const k = b.dataset.ghost;
+    if (k === 'none') setGhost(null); else if (k === 'pb') setGhost(localGhost());
+    canvas.focus();
+  });
+  function stepGhost() {
+    if (!ghost) return;
+    // le fantôme suit le même chrono que toi (il « saute » sa visite de la pièce secrète, chrono à l'arrêt)
+    let guard = 0;
+    while (!ghost.run.done && ghost.i < ghost.masks.length && ghost.run.time < run.time - 1e-9 && guard++ < 20000)
+      ghost.run.tick(E.unpackInput(ghost.masks[ghost.i++]));
+  }
+  function drawGhost() {
+    if (!ghost || replay) return;
+    const g = ghost.run, gp = g.p;
+    if (g.room !== room || g.deathTimer > 0) return;
+    const sk = SKINS[ghost.skin] || SKINS.default, sprite = gp.dashes > 0 ? sk.normal : sk.nodash;
+    const cx = Math.round(gp.x + P.w / 2), by = Math.round(gp.y + P.h);
+    ctx.save(); ctx.globalAlpha = .38; ctx.translate(cx, by);
+    if (gp.facing < 0) ctx.scale(-1, 1);
+    if (ready(sprite)) ctx.drawImage(sprite, -9, -17, 17, 17);
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = .6; ctx.font = 'bold 8px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#0B1018'; ctx.fillText(ghost.name.slice(0, 16), cx + 1, by - 20);
+    ctx.fillStyle = '#D7E5FA'; ctx.fillText(ghost.name.slice(0, 16), cx, by - 21); ctx.restore();
   }
 
   // ---------- Simulation ----------
@@ -611,9 +729,16 @@
     shake = Math.max(0, shake - DT); squash *= .82;
     if (state !== 'play') { jumpPressed = dashPressed = false; return; }
 
-    const input = gatherInput();
+    let input;
+    if (replay) {
+      if (replay.i >= replay.masks.length) { replay.paused = true; renderReplayBar(); return; }
+      input = E.unpackInput(replay.masks[replay.i++]);
+      gatherInput();                                 // on vide les appuis du joueur pendant le replay
+    } else {
+      input = gatherInput();
+      recording.push(E.packInput(input));           // pour la vérification du run côté serveur
+    }
     jumpPressed = dashPressed = false;
-    recording.push(E.packInput(input));             // pour la vérification du run côté serveur
     const alive = run.deathTimer <= 0;
     if (alive) {
       // squish : bas maintenu au sol (purement visuel, la hitbox ne change pas)
@@ -625,6 +750,7 @@
     const wasDashing = p.dashTimer > 0;
     const evs = run.tick(input);
     sync();
+    stepGhost();
     if (!room.secret) roomTime += DT;
     updateDialog();
     if (!alive) { if (evs.includes('respawn')) trail = []; return; }
@@ -638,10 +764,10 @@
       if (ev === 'super' || ev === 'hyper') { squash = -.3; shake = ev === 'hyper' ? .12 : .06; burst(p.x + P.w / 2, p.y + P.h, ev === 'hyper' ? ['#D47A6A', '#F2C14E', '#F2F4F7'] : ['#D47A6A', '#F2F4F7'], ev === 'hyper' ? 16 : 10, 140, 0); }
       if (ev === 'jump' || ev === 'walljump') { squash = -.25; burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA'], 5, 50, 0); }
       if (ev === 'land') { squash = .25; burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA', '#8FB3E8'], 6, 60, 0); }
-      if (ev === 'dash') { rumble(70, .15, .35); shake = .08; burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#F2F4F7'], 8, 90, 0); }
+      if (ev === 'dash') { if (!replay) rumble(70, .15, .35); shake = .08; burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#F2F4F7'], 8, 90, 0); }
       if (ev === 'crystal' || ev === 'spring') burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#D7E5FA', '#F2C14E'], 12, 120, 0);
       if (ev === 'die') {
-        rumble(220, .7, .5); shake = .25;
+        if (!replay) rumble(220, .7, .5); shake = .25;
         burst(p.x + P.w / 2, p.y + P.h / 2, ['#D9A35F', '#FBF7F0', '#B7743F', '#D47A6A'], 22, 170, 0);
         renderSplits();
       }
@@ -861,6 +987,7 @@
     ctx.drawImage(bgCache, 0, 0);
     if (room.secret) drawSecretDynamic(t);
     drawDynamic(t);
+    drawGhost();
     drawOwl();
     particles.forEach(q => px(ctx, q.x, q.y, 2, 2, q.c));
     if (deathTimer > .3) { ctx.fillStyle = 'rgba(242,244,247,.12)'; ctx.fillRect(0, 0, W, H); }
@@ -870,7 +997,7 @@
   function updateTimer() {
     // Affichage fluide : on ajoute le temps écoulé depuis la dernière étape de calcul (≤ 1/60 s).
     // Sans ça, sur un écran 120/144 Hz le chrono répète la même valeur plusieurs images puis saute.
-    const running = state === 'play' && !room.secret && !controlsOpen;
+    const running = state === 'play' && !room.secret && !controlsOpen && !(replay && replay.paused);
     const shown = state === 'done' ? splits[2] : time + (running ? Math.min(acc, DT) : 0);
     ui.timer.textContent = fmt(shown);
     ui.timer.classList.toggle('is-paused', state === 'play' && !!room.secret);
@@ -894,7 +1021,7 @@
     try {
       pollPad();
       if (controlsOpen) acc = 0; // jeu en pause pendant le réglage des commandes
-      acc += controlsOpen ? 0 : frame;
+      acc += controlsOpen ? 0 : frame * (replay ? (replay.paused ? 0 : replay.speed) : 1);
       while (acc >= DT) { update(); acc -= DT; }
     } catch (err) { acc = 0; console.error('[Chouette Run] mise à jour', err); }
     try { render(now); updateTimer(); } catch (err) { console.error('[Chouette Run] affichage', err); try { ctx.restore(); } catch {} }
@@ -907,6 +1034,13 @@
     // rejoue une liste d'entrées image par image (tests)
     feed(frames) { this.queue = frames.slice(); },
     lastRun: () => lastRun,
+    replay: () => replay && { i: replay.i, n: replay.masks.length, paused: replay.paused, speed: replay.speed },
+    ghost: () => ghost && { x: ghost.run.p.x, y: ghost.run.p.y, room: ghost.run.roomIndex, time: ghost.run.time, done: ghost.run.done },
+  };
+  // utilisé par le classement (board.js)
+  window.ChouetteGame = {
+    watch(data) { const ok = watch(data); if (ok) canvas.closest('.cr-frame').scrollIntoView({ behavior: 'smooth', block: 'center' }); return ok; },
+    setGhost(data) { setGhost(data ? { inputs: data.inputs, name: String(data.name || '?').slice(0, 40), skin: SKINS[data.skin] ? data.skin : 'default' } : null); canvas.closest('.cr-frame').scrollIntoView({ behavior: 'smooth', block: 'center' }); },
   };
   const origUpdate = update;
   update = function () {
@@ -921,6 +1055,7 @@
   };
 
   reset();
+  renderGhostUI();
   renderHints();
   requestAnimationFrame(loop);
 })();

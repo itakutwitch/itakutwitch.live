@@ -29,7 +29,7 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - **Nouveau speedrun** : copier un bloc `<article class="run-card">` dans `speedrun.html`, image en `.webp` dans `ressources/speedruns/`.
 - **Ko-fi** : section `#soutenir` d'`index.html` (animation : `ressources/kofi.webp`) et liste `#reseaux`.
 - **Musique** : déposer les .mp3 dans `ressources/musique/` puis les ajouter dans la liste `PLAYLIST` en haut de `player.js` (titre, artiste, chemin). Uniquement de la musique que tu as le droit de diffuser. Playlist actuelle : Gleam Melody (Glixel).
-- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=26` dans les pages (index, speedrun, jeu) pour forcer le rechargement chez les visiteurs.
+- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=27` dans les pages (index, speedrun, jeu) pour forcer le rechargement chez les visiteurs.
 - **Nouveau cast** : copier un bloc `<article class="cast-card">` dans `speedrun.html`.
 
 ## Classement en ligne (Supabase)
@@ -40,3 +40,4 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - `supabase/functions/submit-run/index.ts` : fichier généré, à déployer.
 - Mise en place pas à pas : **`supabase/GUIDE.md`**.
 - Après une modif de `engine.js` : changer `VERSION`, lancer `node supabase/build.mjs`, puis redéployer.
+- Replays et fantômes : chaque ligne du classement a ▶ (regarder le run, avec pause, image par image et vitesse ×¼ à ×2) et 👻 (courir contre ce run en transparence). « Mon record » utilise le PB du profil, gardé dans le navigateur. Les touches sont rejouées par `engine.js` : un run n'est visible que dans la version du jeu où il a été fait.
