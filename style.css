@@ -624,3 +624,11 @@ footer .brand-owl{width:34px;height:34px}
 .cr-pad{grid-column:1}
 @media (hover:none) and (pointer:coarse){.page-jeu .cp{display:none}}
 .cr-frame{scroll-margin-top:96px}
+/* croix directionnelle : 4 touches identiques, flèche SVG tournée */
+.cr-dpad{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px)}
+.cr-dpad button{display:grid;place-items:center;padding:0;width:56px;height:56px}
+.cr-dpad svg{width:22px;height:22px;fill:currentColor;display:block}
+.cr-dpad [data-act=right] svg{transform:rotate(90deg)}
+.cr-dpad [data-act=down] svg{transform:rotate(180deg)}
+.cr-dpad [data-act=left] svg{transform:rotate(-90deg)}
+.cr-dpad{touch-action:none}.cr-dpad button{pointer-events:none}

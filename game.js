@@ -47,6 +47,8 @@
     crumble: () => beep(120, 80, .12, 'triangle', .05),
     refill: () => {},
     split: () => { beep(784, 784, .08, 'triangle', .08); beep(1175, 1175, .14, 'triangle', .08, .08); },
+    super: () => { beep(500, 1100, .12, 'square', .04); },
+    hyper: () => { beep(420, 1400, .16, 'square', .045); beep(1400, 1800, .08, 'triangle', .04, .1); },
     finish: () => [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, f, .16, 'square', .045, i * .1)),
   };
 
@@ -93,9 +95,38 @@
   window.addEventListener('keyup', e => { const a = KEYS[e.key] || KEYS[e.key.toLowerCase?.()]; if (a) releaseAction(a); });
   window.addEventListener('blur', () => Object.keys(held).forEach(k => (held[k] = false)));
   // boutons tactiles
-  document.querySelectorAll('.cr-pad [data-act]').forEach(btn => {
+  // croix directionnelle : une seule zone tactile, 8 directions selon la position du pouce
+  const dpad = document.querySelector('.cr-dpad');
+  if (dpad) {
+    const dirBtns = { left: dpad.querySelector('[data-act=left]'), right: dpad.querySelector('[data-act=right]'), up: dpad.querySelector('[data-act=up]'), down: dpad.querySelector('[data-act=down]') };
+    let padPointer = null;
+    const setDir = (e) => {
+      const r = dpad.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const dead = r.width * .12;
+      const ang = Math.atan2(dy, dx), dist = Math.hypot(dx, dy);
+      const want = { left: false, right: false, up: false, down: false };
+      if (dist > dead) {
+        const oct = Math.round(ang / (Math.PI / 4)); // -4..4
+        if ([-1, 0, 1].includes(oct)) want.right = true;
+        if ([3, 4, -3, -4].includes(oct)) want.left = true;
+        if ([1, 2, 3].includes(oct)) want.down = true;
+        if ([-1, -2, -3].includes(oct)) want.up = true;
+      }
+      for (const k in want) {
+        if (want[k] && !held[k]) pressAction(k); else if (!want[k] && held[k]) releaseAction(k);
+        dirBtns[k].classList.toggle('on', want[k]);
+      }
+    };
+    const clear = () => { padPointer = null; ['left', 'right', 'up', 'down'].forEach(k => { releaseAction(k); dirBtns[k].classList.remove('on'); }); };
+    dpad.addEventListener('pointerdown', e => { e.preventDefault(); padPointer = e.pointerId; try { dpad.setPointerCapture(e.pointerId); } catch {} setDir(e); });
+    dpad.addEventListener('pointermove', e => { if (e.pointerId === padPointer) { e.preventDefault(); setDir(e); } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => dpad.addEventListener(ev, e => { if (e.pointerId === padPointer) clear(); }));
+    dpad.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  document.querySelectorAll('.cr-ab [data-act]').forEach(btn => {
     const a = btn.dataset.act;
-    const down = e => { e.preventDefault(); btn.setPointerCapture?.(e.pointerId); btn.classList.add('on'); pressAction(a); };
+    const down = e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch {} btn.classList.add('on'); pressAction(a); };
     const up = e => { e.preventDefault(); btn.classList.remove('on'); releaseAction(a); };
     btn.addEventListener('pointerdown', down);
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, up));
@@ -213,12 +244,13 @@
     const wasDashing = p.dashTimer > 0;
     E.step(room, rs, p, input);
 
-    if (p.dashTimer > 0 || wasDashing) trail.push({ x: p.x, y: p.y, f: p.facing, life: .22 });
+    if (p.dashTimer > 0 || wasDashing || Math.abs(p.vx) > P.maxRun + 40) trail.push({ x: p.x, y: p.y, f: p.facing, life: .22 });
     trail.forEach(t => (t.life -= DT)); trail = trail.filter(t => t.life > 0);
     if (p.wallSlide && Math.random() < .3) particles.push({ x: p.x + (p.wallSlide > 0 ? P.w : 0), y: p.y + P.h - 2, vx: 0, vy: -20, life: .25, c: '#D7E5FA', g: 0 });
 
     for (const ev of p.events) {
       if (sfx[ev]) sfx[ev]();
+      if (ev === 'super' || ev === 'hyper') { squash = -.3; shake = ev === 'hyper' ? .12 : .06; burst(p.x + P.w / 2, p.y + P.h, ev === 'hyper' ? ['#D47A6A', '#F2C14E', '#F2F4F7'] : ['#D47A6A', '#F2F4F7'], ev === 'hyper' ? 16 : 10, 140, 0); }
       if (ev === 'jump' || ev === 'walljump') { squash = -.25; burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA'], 5, 50, 0); }
       if (ev === 'land') { squash = .25; burst(p.x + P.w / 2, p.y + P.h, ['#D7E5FA', '#8FB3E8'], 6, 60, 0); }
       if (ev === 'dash') { shake = .08; burst(p.x + P.w / 2, p.y + P.h / 2, ['#D47A6A', '#F2F4F7'], 8, 90, 0); }

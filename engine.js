@@ -13,7 +13,9 @@
     gravity: 1800, halfGravThreshold: 80, maxFall: 320, wallSlideMax: 100,
     jumpSpeed: -210, jumpHBoost: 40, varJumpTime: .2, coyote: .1, buffer: .1,
     wallJumpH: 240, wallJumpForce: .14, wallCheck: 3,
-    dashSpeed: 480, dashTime: .15, dashEnd: 240,
+    dashSpeed: 480, dashTime: .15, dashEnd: 240, dashRefillDelay: .1,
+    // super (dash horizontal + saut au sol) / hyper (dash diagonal bas + saut au sol)
+    superH: 340, hyperMult: 1.25, hyperJumpMult: .5, superWindow: .1, airOverAccel: 260,
     springSpeed: -330, springTime: .2,
     crumbleDelay: .45, crumbleRespawn: 2.2, crystalRespawn: 2.5,
   };
@@ -129,7 +131,7 @@
     return {
       x: room.spawn.x, y: room.spawn.y, vx: 0, vy: 0, rx: 0, ry: 0,
       onGround: true, dashes: 1, dashTimer: 0, dashDir: { x: 0, y: 0 },
-      varJumpTimer: 0, varJumpSpeed: 0, coyote: 0, jumpBuffer: 0, launch: 0,
+      varJumpTimer: 0, varJumpSpeed: 0, coyote: 0, jumpBuffer: 0, launch: 0, superWindow: 0,
       forceTimer: 0, forceDir: 0, facing: 1, wallSlide: 0,
       dead: false, exited: false, finished: false, events: [],
     };
@@ -163,6 +165,16 @@
 
   const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
 
+  function superJump(p) {
+    const hyper = p.dashDir.y > 0;
+    const sx = Math.sign(p.dashDir.x);
+    p.vx = sx * P.superH * (hyper ? P.hyperMult : 1);
+    p.vy = P.jumpSpeed * (hyper ? P.hyperJumpMult : 1);
+    p.varJumpSpeed = p.vy; p.varJumpTimer = P.varJumpTime;
+    p.dashTimer = 0; p.superWindow = 0; p.jumpBuffer = 0; p.coyote = 0; p.facing = sx;
+    p.events.push(hyper ? 'hyper' : 'super');
+  }
+
   // ---------- Un pas de simulation (1/60 s) ----------
   // input : { left, right, up, down, jump, jumpPressed, dashPressed }
   function step(room, rs, p, input) {
@@ -180,7 +192,8 @@
     }
 
     // timers joueur
-    if (p.onGround) { p.coyote = P.coyote; if (p.dashTimer <= 0 && p.dashes < 1) { p.dashes = 1; p.events.push('refill'); } }
+    if (p.onGround) { p.coyote = P.coyote; if (p.dashTimer <= P.dashTime - P.dashRefillDelay && p.dashes < 1) { p.dashes = 1; p.events.push('refill'); } }
+    if (p.superWindow > 0) p.superWindow -= DT;
     else p.coyote -= DT;
     p.jumpBuffer = input.jumpPressed ? P.buffer : p.jumpBuffer - DT;
 
@@ -190,25 +203,22 @@
       if (!dx && !dy) dx = p.facing;
       const n = Math.hypot(dx, dy);
       p.dashDir = { x: dx / n, y: dy / n };
-      p.dashes--; p.dashTimer = P.dashTime; p.varJumpTimer = 0; p.launch = 0; p.forceTimer = 0;
+      p.dashes--; p.dashTimer = P.dashTime; p.varJumpTimer = 0; p.launch = 0; p.forceTimer = 0; p.superWindow = 0;
       p.events.push('dash');
     }
 
     if (p.dashTimer > 0) {
       p.dashTimer -= DT;
       p.vx = p.dashDir.x * P.dashSpeed; p.vy = p.dashDir.y * P.dashSpeed;
-      if (p.dashTimer <= 0) { p.vx = p.dashDir.x * P.dashEnd; p.vy = p.dashDir.y * P.dashEnd; }
-      // saut pendant un dash au sol : conserve l'élan (petit « super »)
-      if (p.jumpBuffer > 0 && p.coyote > 0 && p.dashDir.y >= 0) {
-        p.dashTimer = 0; p.vy = P.jumpSpeed; p.varJumpSpeed = P.jumpSpeed; p.varJumpTimer = P.varJumpTime;
-        p.vx = p.dashDir.x ? Math.sign(p.dashDir.x) * 300 : p.vx; p.jumpBuffer = 0; p.coyote = 0; p.events.push('jump');
-      }
+      if (p.dashTimer <= 0) { p.vx = p.dashDir.x * P.dashEnd; p.vy = p.dashDir.y * P.dashEnd; p.superWindow = P.superWindow; }
+      // saut pendant un dash au sol : super / hyper
+      if (p.jumpBuffer > 0 && p.coyote > 0 && p.dashDir.x && p.dashDir.y >= 0) superJump(p);
     } else {
       if (p.forceTimer > 0) { p.forceTimer -= DT; dir = p.forceDir; }
       // horizontal
       const target = dir * P.maxRun;
       let accel = p.onGround ? P.runAccel : P.airAccel;
-      if (Math.abs(p.vx) > P.maxRun && Math.sign(p.vx) === dir) accel = P.overAccel;
+      if (Math.abs(p.vx) > P.maxRun && Math.sign(p.vx) === dir) accel = p.onGround ? P.overAccel : P.airOverAccel;
       p.vx = approach(p.vx, target, accel * DT);
       // vertical
       const wallDirPush = dir && !p.onGround && p.vy > 0 && collides(room, rs, p.x + dir, p.y, P.w, P.h) ? dir : 0;
@@ -223,7 +233,9 @@
       }
       // sauts
       if (p.jumpBuffer > 0) {
-        if (p.coyote > 0) {
+        if (p.coyote > 0 && p.superWindow > 0 && p.dashDir.x && p.dashDir.y >= 0) {
+          superJump(p); p.onGround = false;
+        } else if (p.coyote > 0) {
           p.vy = P.jumpSpeed; p.varJumpSpeed = P.jumpSpeed; p.varJumpTimer = P.varJumpTime;
           p.vx += dir * P.jumpHBoost; p.coyote = 0; p.jumpBuffer = 0; p.onGround = false; p.events.push('jump');
         } else {
@@ -252,7 +264,8 @@
       if (collides(room, rs, p.x, p.y + sy, P.w, P.h)) {
         if (sy > 0 && p.vy > 60 && !wasGround) p.events.push('land');
         p.vy = 0; p.ry = 0; if (sy < 0) p.varJumpTimer = 0;
-        if (p.dashTimer > 0 && p.dashDir.y) p.dashTimer = 0;
+        // un dash purement vertical s'arrête au contact ; un dash diagonal vers le bas glisse au sol (pour l'hyper)
+        if (p.dashTimer > 0 && p.dashDir.y && !(p.dashDir.x && sy > 0)) p.dashTimer = 0;
         break;
       }
       p.y += sy; my -= sy;
