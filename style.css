@@ -722,3 +722,15 @@ footer .brand-owl{width:34px;height:34px}
 /* les personnages sont en bas : la boîte de dialogue se place en haut de l'écran */
 .cr-dialog{top:4%;bottom:auto}
 .cr-frame:has(.cr-dialog:not([hidden])) .cr-room{opacity:0}
+/* 3 skins sur une ligne + chouette en or */
+.cr-skins{flex-wrap:wrap}
+.cr-skin{min-width:calc(33% - 30px);padding:7px 4px;font-size:10.5px}
+.cr-unlock.is-gold{background:rgba(242,193,78,.16);border-color:#F2C14E;color:#FFF1C9!important}
+/* skins : 3 cases (icône + nom dessous) */
+.cr-skins{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cr-skins-label{grid-column:1 / -1;margin:0 0 2px}
+.cr-skin{min-width:0;flex-direction:column;gap:4px;padding:8px 4px 7px;white-space:normal;text-align:center;line-height:1.2;font-size:10px}
+.cr-skin img{width:34px;height:34px}
+.cr-skin .cr-lock{position:absolute;top:4px;right:5px}
+.cr-unlock{text-align:left;line-height:1.5}
+.cr-unlock>span{flex:1}

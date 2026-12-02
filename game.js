@@ -14,6 +14,8 @@
 
   // ⚙️ Temps à battre pour débloquer le skin secret (en secondes). 60 = 1:00.
   const SKIN_UNLOCK_TIME = 60;
+  // ⚙️ Temps à battre pour débloquer la chouette en or (en secondes). 30 = 0:30.
+  const SKIN_GOLD_TIME = 30;
 
   // ⚙️ Pièce secrète du 1·1 (entrée : le mur à gauche du départ)
   const SECRET_NAME = 'iTaKuTwitch';
@@ -25,9 +27,10 @@
   const ready = i => i && i.complete && i.naturalWidth > 0; // image chargée et valide (pas « cassée »)
   const SKINS = {
     default: { name: 'Effraie', normal: img('ressources/jeu/owl-17.png'), nodash: img('ressources/jeu/owl-17-nodash.png') },
-    blue: { name: 'Effraie bleue', normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png') },
+    blue: { name: 'Effraie bleue', the: "L'effraie bleue", normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png'), dashWord: 'grise', dashColor: '#B9BEC8' },
+    gold: { name: 'Chouette en or', the: 'La chouette en or', normal: img('ressources/jeu/owl-17-gold.png'), nodash: img('ressources/jeu/owl-17-gold-nodash.png'), dashWord: 'terne', dashColor: '#B8A47E' },
   };
-  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) ? save.skin : 'default'];
+  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) && SKINS[save.skin] ? save.skin : 'default'];
 
   // ---------- Palettes par niveau ----------
   const PAL = [
@@ -106,7 +109,7 @@
     // reprise de l'ancienne sauvegarde (avant les profils) dans le profil 1
     try { const old = JSON.parse(localStorage.getItem(STORE_KEY)); if (old) Object.assign(store.profiles[0], { pb: old.pb || null, golds: old.golds || [null, null, null] }); } catch {}
   }
-  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; if (!pr.skin) pr.skin = 'default'; pr.controls = fixControls(pr.controls); });
+  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; pr.unlocked = pr.unlocked.filter(k => k !== 'ribbon'); if (!pr.skin || pr.skin === 'ribbon') pr.skin = 'default'; pr.controls = fixControls(pr.controls); });
   let save = store.profiles[store.active];
   const persist = () => { try { localStorage.setItem(PROFILES_KEY, JSON.stringify(store)); } catch {} };
   persist();
@@ -176,6 +179,9 @@
   // ---------- Skins ----------
   const skinBtns = [...document.querySelectorAll('.cr-skin')];
   const skinHint = document.querySelector('#cr-skin-hint');
+  const SKIN_TIMES = { blue: () => SKIN_UNLOCK_TIME, gold: () => SKIN_GOLD_TIME };
+  const SECRET_SKINS = ['blue', 'gold']; // du plus facile au plus dur
+  const timeLabel = s => fmt(s).replace(/\.00$/, '');
   function renderSkins() {
     skinBtns.forEach(b => {
       const k = b.dataset.skin, open = save.unlocked.includes(k);
@@ -183,13 +189,14 @@
       b.classList.toggle('is-active', open && save.skin === k);
       b.setAttribute('aria-pressed', String(open && save.skin === k));
       b.querySelector('.cr-skin-name').textContent = open ? SKINS[k].name : '???';
-      b.title = open ? SKINS[k].name : `Skin secret : finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")}`;
+      b.title = open ? SKINS[k].name : `Skin secret : finis le jeu en moins de ${timeLabel(SKIN_TIMES[k]())}`;
     });
     const dc = document.querySelector('#cr-dash-color');
-    if (dc) { const blue = skinOf() === SKINS.blue; dc.textContent = blue ? 'grise' : 'bleue'; dc.style.color = blue ? '#B9BEC8' : ''; }
-    skinHint.textContent = save.unlocked.includes('blue')
-      ? 'Skin secret débloqué ✓'
-      : `🔒 Finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")} pour débloquer un skin secret.`;
+    if (dc) { const s = skinOf(); dc.textContent = s.dashWord || 'bleue'; dc.style.color = s.dashColor || ''; }
+    const next = SECRET_SKINS.find(k => !save.unlocked.includes(k));
+    skinHint.textContent = next
+      ? `🔒 Finis le jeu en moins de ${timeLabel(SKIN_TIMES[next]())} pour débloquer un skin secret.`
+      : 'Tous les skins secrets sont débloqués ✓';
   }
   skinBtns.forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.skin;
@@ -580,10 +587,19 @@
       ? (prev ? `Nouveau PB ! ${fmtDelta(total - prev)} sur l'ancien record.` : 'Premier run terminé : ton PB est posé !')
       : `${fmtDelta(total - save.pb.total)} sur ton PB (${fmt(save.pb.total)}).`) + ` · ${deaths} mort${deaths > 1 ? 's' : ''}`;
     ui.unlock.hidden = true;
-    if (total < SKIN_UNLOCK_TIME && !save.unlocked.includes('blue')) {
-      save.unlocked.push('blue'); save.skin = 'blue'; persist(); renderSkins();
+    const fresh = SECRET_SKINS.filter(k => total < SKIN_TIMES[k]() && !save.unlocked.includes(k));
+    if (fresh.length) {
+      fresh.forEach(k => save.unlocked.push(k));
+      const best = fresh[fresh.length - 1];   // on équipe le plus prestigieux
+      save.skin = best; persist(); renderSkins();
+      ui.unlock.querySelector('img').src = SKINS[best].normal.src;
+      const names = fresh.map(k => SKINS[k].name);
+      ui.unlock.querySelector('b').textContent = names.length > 1 ? names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1] : names[0];
+      ui.unlock.querySelector('.cr-unlock-end').textContent = fresh.length > 1 ? ` ! ${SKINS[best].the} est équipée.` : ' ! Elle est équipée.';
+      ui.unlock.classList.toggle('is-gold', best === 'gold');
       ui.unlock.hidden = false;
       setTimeout(() => beep(1568, 2093, .25, 'triangle', .07), 700);
+      if (best === 'gold') setTimeout(() => [1319, 1568, 2093, 2637].forEach((f, i) => beep(f, f, .12, 'square', .04, i * .08)), 1000);
     }
     ui.done.classList.toggle('is-pb', isPB);
     ui.done.hidden = false;
@@ -827,6 +843,7 @@
 
   function drawOwl() {
     if (deathTimer > 0) return;
+    if (skinOf() === SKINS.gold && p.dashes > 0 && Math.random() < .12) particles.push({ x: p.x + Math.random() * P.w, y: p.y + Math.random() * P.h, vx: 0, vy: -18, life: .45, c: Math.random() < .5 ? '#FFF1A6' : '#F2C14E', g: 0 });
     for (const tr of trail) {
       ctx.globalAlpha = tr.life / .22 * .5;
       if (ready(skinOf().nodash)) ctx.drawImage(skinOf().nodash, Math.round(tr.x + P.w / 2 - 8.5), Math.round(tr.y + P.h - 17));
@@ -856,13 +873,17 @@
   }
 
   function updateTimer() {
-    ui.timer.textContent = fmt(state === 'done' ? splits[2] : time);
-    ui.timer.classList.toggle('is-paused', state === 'play' && room.secret);
+    // Affichage fluide : on ajoute le temps écoulé depuis la dernière étape de calcul (≤ 1/60 s).
+    // Sans ça, sur un écran 120/144 Hz le chrono répète la même valeur plusieurs images puis saute.
+    const running = state === 'play' && !room.secret && !controlsOpen;
+    const shown = state === 'done' ? splits[2] : time + (running ? Math.min(acc, DT) : 0);
+    ui.timer.textContent = fmt(shown);
+    ui.timer.classList.toggle('is-paused', state === 'play' && !!room.secret);
     ui.timer.classList.toggle('is-done', state === 'done');
-    if (ref && state === 'play') {
+    if (ref && running) {
       const lvl = room.level;
-      if (splits[lvl] == null) {
-        const el = ui.splits[lvl].querySelector('.cr-split-delta'), d = time - ref.splits[lvl];
+      if (lvl < 3 && splits[lvl] == null) {   // pas d'écart « en direct » dans la pièce secrète
+        const el = ui.splits[lvl].querySelector('.cr-split-delta'), d = shown - ref.splits[lvl];
         if (d > 0) { el.textContent = fmtDelta(d); el.className = 'cr-split-delta behind live'; }
         else if (el.classList.contains('live')) { el.textContent = ''; el.className = 'cr-split-delta'; }
       }

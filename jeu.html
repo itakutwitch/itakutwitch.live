@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=25">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -90,7 +90,7 @@
             <span class="cr-kicker"><i></i> RUN TERMINÉ</span>
             <strong id="cr-done-time">0:00.00</strong>
             <p id="cr-done-msg"></p>
-            <p class="cr-unlock" id="cr-unlock" hidden><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17"> Skin débloqué : <b>Effraie bleue</b> ! Elle est équipée.</p>
+            <p class="cr-unlock" id="cr-unlock" hidden><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17"><span>Skin débloqué : <b></b><span class="cr-unlock-end"></span></span></p>
             <div class="cr-done-actions">
               <button class="btn primary" type="button" id="cr-again">Rejouer (R)</button>
               <button class="btn ghost" type="button" id="cr-copy">Copier mon temps</button>
@@ -137,6 +137,7 @@
             <span class="cr-skins-label">SKIN</span>
             <button type="button" class="cr-skin" data-skin="default"><img src="ressources/jeu/owl-17.png" alt="" width="17" height="17"><span class="cr-skin-name">Effraie</span></button>
             <button type="button" class="cr-skin is-locked" data-skin="blue"><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17"><span class="cr-skin-name">???</span><b class="cr-lock" aria-hidden="true">🔒</b></button>
+            <button type="button" class="cr-skin is-locked" data-skin="gold"><img src="ressources/jeu/owl-17-gold.png" alt="" width="17" height="17"><span class="cr-skin-name">???</span><b class="cr-lock" aria-hidden="true">🔒</b></button>
           </div>
           <p class="cr-skin-hint" id="cr-skin-hint"></p>
         </aside>
@@ -175,9 +176,9 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=21"></script>
-  <script src="engine.js?v=21"></script>
-  <script src="game.js?v=21"></script>
-  <script src="player.js?v=21"></script>
+  <script src="script.js?v=25"></script>
+  <script src="engine.js?v=25"></script>
+  <script src="game.js?v=25"></script>
+  <script src="player.js?v=25"></script>
 </body>
 </html>
