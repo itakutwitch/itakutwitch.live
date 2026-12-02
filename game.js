@@ -12,8 +12,8 @@
   ctx.imageSmoothingEnabled = false;
   const STORE_KEY = 'chouette-run-v2';
 
-  // ⚙️ Temps à battre pour débloquer le skin secret (en secondes). 50 = 0:50.
-  const SKIN_UNLOCK_TIME = 50;
+  // ⚙️ Temps à battre pour débloquer le skin secret (en secondes). 60 = 1:00.
+  const SKIN_UNLOCK_TIME = 60;
 
   // ---------- Images ----------
   const img = src => { const i = new Image(); i.src = src; return i; };

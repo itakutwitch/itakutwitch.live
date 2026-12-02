@@ -622,7 +622,12 @@ footer .brand-owl{width:34px;height:34px}
 .cr-ab .cr-jump.on{background:#F0A898}
 .cr-ab .cr-dash.on{background:#8FB3E8;color:#0B1018}
 .cr-pad{grid-column:1}
-@media (hover:none) and (pointer:coarse){.page-jeu .cp{display:none}}
+/* mobile, page du jeu : la cassette se place en haut à droite, sous le menu, pour ne pas gêner le pavé tactile */
+@media (hover:none) and (pointer:coarse){
+  .page-jeu .cp{top:88px;bottom:auto;right:12px;left:auto}
+  .page-jeu .cp-panel{top:50px;bottom:auto;right:0;left:auto}
+  .page-jeu .cr-frame{scroll-margin-top:140px}
+}
 .cr-frame{scroll-margin-top:96px}
 /* croix directionnelle : 4 touches identiques, flèche SVG tournée */
 .cr-dpad{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px)}

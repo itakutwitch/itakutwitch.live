@@ -7,7 +7,6 @@
    ========================================================= */
 const PLAYLIST = [
   { title: 'Gleam Melody', artist: 'Glixel', src: 'ressources/musique/glixel-gleam-melody.mp3' },
-  { title: 'Silver Silvery', artist: 'Glixel', src: 'ressources/musique/glixel-silver-silvery.mp3' },
 ];
 
 (() => {
