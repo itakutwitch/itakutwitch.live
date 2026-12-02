@@ -103,4 +103,4 @@ Chaque version a son propre classement. Les anciens temps restent en base mais n
 Les changements purement visuels (`game.js`, sprites, CSS) ne demandent rien de tout ça.
 
 ## Modérer
-Pour supprimer un temps : **Table Editor**, puis `runs`, puis sélectionne la ligne et supprime-la. Les entrées de chaque run sont gardées (colonne `inputs`) : tu peux toujours les revérifier.
+Pour supprimer un temps : **Table Editor**, puis `runs`, puis sélectionne la ligne et supprime-la. Les touches (colonne `inputs`) ne sont gardées que pour le meilleur run de chaque joueur : la base efface automatiquement celles des autres runs à chaque nouvel envoi.

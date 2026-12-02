@@ -10,9 +10,10 @@ create table if not exists public.runs (
   total_ms      integer not null check (total_ms > 0),
   splits_ms     integer[] not null check (array_length(splits_ms, 1) = 3),
   deaths        integer not null check (deaths >= 0),
-  skin          text not null default 'default' check (skin in ('default', 'blue', 'gold')),
+  skin          text not null default 'default' check (skin in ('default', 'blue', 'gold', 'itaku')),
   game_version  text not null,
-  inputs        text not null,             -- touches du run, rejouées par le serveur
+  inputs        text,                      -- touches du run (gardées seulement pour le meilleur run de chaque joueur)
+  secret_visited boolean not null default false, -- le run est passé par la pièce secrète (skin « chemise »)
   created_at    timestamptz not null default now()
 );
 
@@ -26,7 +27,7 @@ drop policy if exists "Classement lisible par tous" on public.runs;
 create policy "Classement lisible par tous" on public.runs for select using (true);
 -- droits : lecture seule (les touches « inputs » sont lisibles : elles servent aux replays et aux fantômes)
 revoke all on public.runs from anon, authenticated;
-grant select (id, user_id, twitch_name, twitch_avatar, total_ms, splits_ms, deaths, skin, game_version, created_at, inputs)
+grant select (id, user_id, twitch_name, twitch_avatar, total_ms, splits_ms, deaths, skin, game_version, created_at, inputs, secret_visited)
   on public.runs to anon, authenticated;
 
 -- Meilleur temps de chaque joueur, par version du jeu, avec son rang
@@ -46,3 +47,18 @@ grant select on public.leaderboard to anon, authenticated;
 -- (nécessaire si le projet ne donne aucun droit par défaut sur les nouvelles tables)
 grant select, insert on public.runs to service_role;
 grant select on public.leaderboard to service_role;
+
+-- Ménage automatique : à chaque nouveau run, on efface les touches des runs qui ne sont pas
+-- le meilleur du joueur (pour cette version). Le meilleur garde les siennes pour les replays / fantômes.
+create or replace function public.prune_run_inputs()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.runs r set inputs = null
+   where r.user_id = new.user_id and r.game_version = new.game_version and r.inputs is not null
+     and r.id <> (select b.id from public.runs b where b.user_id = new.user_id and b.game_version = new.game_version
+                   order by b.total_ms, b.created_at limit 1);
+  return null;
+end; $$;
+revoke execute on function public.prune_run_inputs() from public, anon, authenticated;
+drop trigger if exists runs_prune_inputs on public.runs;
+create trigger runs_prune_inputs after insert on public.runs for each row execute function public.prune_run_inputs();

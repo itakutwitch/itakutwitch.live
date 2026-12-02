@@ -372,7 +372,7 @@
   const VERSION = '2026.12.2';
   const DEATH_DELAY = .42;
   function createRun() {
-    const run = { roomIndex: 0, room: ROOMS[0], time: 0, deaths: 0, deathTimer: 0, splits: [], done: false, frames: 0, lastSplit: -1 };
+    const run = { roomIndex: 0, room: ROOMS[0], time: 0, deaths: 0, deathTimer: 0, splits: [], done: false, frames: 0, lastSplit: -1, secretVisited: false };
     run.rs = roomState(run.room); run.p = newPlayer(run.room);
     const load = i => { run.roomIndex = i; run.room = ROOMS[i]; run.rs = roomState(run.room); run.p = newPlayer(run.room); };
     run.tick = input => {
@@ -389,7 +389,7 @@
       for (const ev of run.p.events) {
         out.push(ev);
         if (ev === 'die') { run.deaths++; run.deathTimer = DEATH_DELAY; }
-        else if (ev === 'secret') { run.room = SECRET; run.rs = roomState(SECRET); run.p = newPlayer(SECRET); run.p.facing = -1; out.push('enter-secret'); break; }
+        else if (ev === 'secret') { run.secretVisited = true; run.room = SECRET; run.rs = roomState(SECRET); run.p = newPlayer(SECRET); run.p.facing = -1; out.push('enter-secret'); break; }
         else if (ev === 'exit' && run.room.secret) { load(0); run.p.x = 3; run.p.facing = 1; out.push('leave-secret'); break; }
         else if (ev === 'exit') {
           if (SPLIT_AFTER.includes(run.roomIndex)) { run.lastSplit = run.room.level; run.splits[run.room.level] = run.time; out.push('split'); }
@@ -437,7 +437,7 @@
     for (; i < masks.length && !run.done; i++) run.tick(unpackInput(masks[i]));
     if (!run.done) return { ok: false, reason: "le run n'atteint pas le drapeau" };
     if (i !== masks.length) return { ok: false, reason: 'entrées après la fin du run' };
-    return { ok: true, totalMs: Math.round(run.time * 1000), splitsMs: run.splits.map(t => Math.round(t * 1000)), deaths: run.deaths, frames: run.frames };
+    return { ok: true, totalMs: Math.round(run.time * 1000), splitsMs: run.splits.map(t => Math.round(t * 1000)), deaths: run.deaths, frames: run.frames, secret: run.secretVisited };
   }
 
   root.ChouetteEngine = { VERSION, createRun, packInput, unpackInput, encodeInputs, decodeInputs, verifyRun, DEATH_DELAY,

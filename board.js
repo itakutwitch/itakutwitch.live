@@ -10,7 +10,7 @@
   if (!el.list || !E) return;
 
   const PENDING_KEY = 'chouette-pending-run';
-  const SKIN_ICON = { default: 'ressources/jeu/owl-17.png', blue: 'ressources/jeu/owl-17-blue.png', gold: 'ressources/jeu/owl-17-gold.png' };
+  const SKIN_ICON = { default: 'ressources/jeu/owl-17.png', blue: 'ressources/jeu/owl-17-blue.png', gold: 'ressources/jeu/owl-17-gold.png', itaku: 'ressources/jeu/owl-17-itaku.png' };
   const fmtMs = ms => { const t = ms / 1000, m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
   const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const safeImg = url => (typeof url === 'string' && /^https:\/\//.test(url) ? url : null);

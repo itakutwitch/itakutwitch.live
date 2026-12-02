@@ -28,6 +28,7 @@
   const SKINS = {
     default: { name: 'Effraie', normal: img('ressources/jeu/owl-17.png'), nodash: img('ressources/jeu/owl-17-nodash.png') },
     blue: { name: 'Effraie bleue', the: "L'effraie bleue", normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png'), dashWord: 'grise', dashColor: '#B9BEC8' },
+    itaku: { name: "Chemise d'iTaKu", the: "La chemise d'iTaKu", normal: img('ressources/jeu/owl-17-itaku.png'), nodash: img('ressources/jeu/owl-17-itaku-nodash.png') },
     gold: { name: 'Chouette en or', the: 'La chouette en or', normal: img('ressources/jeu/owl-17-gold.png'), nodash: img('ressources/jeu/owl-17-gold-nodash.png'), dashWord: 'terne', dashColor: '#B8A47E' },
   };
   let replay = null;      // replay en cours (« Regarder ») : { masks, i, name, skin, speed, paused }
@@ -192,14 +193,15 @@
       b.classList.toggle('is-active', open && save.skin === k);
       b.setAttribute('aria-pressed', String(open && save.skin === k));
       b.querySelector('.cr-skin-name').textContent = open ? SKINS[k].name : '???';
-      b.title = open ? SKINS[k].name : `Skin secret : finis le jeu en moins de ${timeLabel(SKIN_TIMES[k]())}`;
+      b.title = open ? SKINS[k].name : SKIN_TIMES[k] ? `Skin secret : finis le jeu en moins de ${timeLabel(SKIN_TIMES[k]())}` : 'Skin secret : quelqu’un t’attend quelque part dans la Forêt…';
     });
     const dc = document.querySelector('#cr-dash-color');
     if (dc) { const s = skinOf(); dc.textContent = s.dashWord || 'bleue'; dc.style.color = s.dashColor || ''; }
     const next = SECRET_SKINS.find(k => !save.unlocked.includes(k));
-    skinHint.textContent = next
-      ? `🔒 Finis le jeu en moins de ${timeLabel(SKIN_TIMES[next]())} pour débloquer un skin secret.`
-      : 'Tous les skins secrets sont débloqués ✓';
+    const lines = [];
+    if (next) lines.push(`🔒 Finis le jeu en moins de ${timeLabel(SKIN_TIMES[next]())} pour débloquer un skin secret.`);
+    if (!save.unlocked.includes('itaku')) lines.push('🔒 Quelqu’un t’attend quelque part dans la Forêt… avec un cadeau.');
+    skinHint.textContent = lines.length ? lines.join('\n') : 'Tous les skins secrets sont débloqués ✓';
   }
   skinBtns.forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.skin;
@@ -487,6 +489,13 @@
     dlgText.textContent = ''; dlgEl.hidden = false; dlgEl.classList.add('is-typing');
     beep(660, 880, .08, 'triangle', .05);
   }
+  // cadeau du PNJ : le skin « chemise » (pas pendant un replay)
+  function unlockShirt() {
+    if (replay || save.unlocked.includes('itaku')) return;
+    save.unlocked.push('itaku'); save.skin = 'itaku'; persist(); renderSkins();
+    setTimeout(() => { if (state === 'play') showBanner("Skin débloqué : chemise d'iTaKu !"); }, 600);
+    [1047, 1319, 1568, 2093].forEach((f, i) => beep(f, f, .1, 'square', .04, .5 + i * .08));
+  }
   function closeDialog() { dlg.open = false; dlg.typing = false; if (dlgEl) { dlgEl.hidden = true; dlgEl.classList.remove('is-typing'); } }
   function updateDialog() {
     if (!room.secret) return;
@@ -502,7 +511,7 @@
         const ch = SECRET_MESSAGE[now - 1];
         if (ch && ch !== ' ' && now % 2 === 0) beep(520 + (now % 5) * 40, 520 + (now % 5) * 40, .03, 'square', .018);
       }
-      if (now >= SECRET_MESSAGE.length) { dlg.typing = false; dlgEl.classList.remove('is-typing'); }
+      if (now >= SECRET_MESSAGE.length) { dlg.typing = false; dlgEl.classList.remove('is-typing'); unlockShirt(); }
     }
   }
   // le run (chrono, morts, écrans, splits) vit dans le moteur partagé ; ces variables en sont le reflet

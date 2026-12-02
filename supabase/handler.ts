@@ -8,7 +8,7 @@ const E = (globalThis as any).ChouetteEngine;
 // Sites autorisés à appeler la fonction
 const ALLOWED_ORIGINS = ['https://itakutwitch.live', 'https://www.itakutwitch.live', 'http://localhost:8000', 'http://127.0.0.1:8000'];
 const COOLDOWN_MS = 10_000;           // 1 envoi toutes les 10 s par joueur
-const SKIN_MAX_MS: Record<string, number> = { default: Infinity, blue: 60_000, gold: 30_000 };
+const SKIN_MAX_MS: Record<string, number> = { default: Infinity, blue: 60_000, gold: 30_000, itaku: Infinity };
 
 // Clés fournies automatiquement par Supabase : nouvelles clés (publishable / secret)
 // en priorité, anciennes clés (anon / service_role) en secours.
@@ -70,6 +70,7 @@ Deno.serve(async (req: Request) => {
     .order('total_ms', { ascending: true }).limit(1);
   const best = Math.min(result.totalMs, bestRow?.[0]?.total_ms ?? Infinity);
   const wanted = typeof body.skin === 'string' && body.skin in SKIN_MAX_MS ? body.skin : 'default';
+  // (la chemise d'iTaKu, offerte dans la pièce secrète, reste disponible une fois débloquée : pas de condition de temps)
   const skin = best < SKIN_MAX_MS[wanted] || wanted === 'default' ? wanted : 'default';
 
   // 6) enregistrement
@@ -78,7 +79,7 @@ Deno.serve(async (req: Request) => {
   const { error: insertError } = await admin.from('runs').insert({
     user_id: user.id, twitch_name: name, twitch_avatar: meta.avatar_url ?? meta.picture ?? null,
     total_ms: result.totalMs, splits_ms: result.splitsMs, deaths: result.deaths, skin,
-    game_version: E.VERSION, inputs: body.inputs,
+    game_version: E.VERSION, inputs: body.inputs, secret_visited: !!result.secret,
   });
   if (insertError) return reply(500, { error: "Le temps n'a pas pu être enregistré." });
 

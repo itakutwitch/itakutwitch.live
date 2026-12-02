@@ -663,7 +663,7 @@ footer .brand-owl{width:34px;height:34px}
 .cr-skin.is-locked .cr-lock{display:inline}
 .cr-skin.shake{animation:cr-shake .3s steps(4)}
 @keyframes cr-shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
-.cr-skin-hint{margin:8px 0 0;font-size:11px;line-height:1.5;color:var(--muted)}
+.cr-skin-hint{margin:8px 0 0;font-size:11px;line-height:1.5;color:var(--muted);white-space:pre-line}
 .cr-unlock{display:flex;align-items:center;gap:8px;padding:9px 12px;background:rgba(94,143,216,.18);border:1px solid #5E8FD8;color:#D7E5FA!important;font-size:13px!important}
 .cr-unlock[hidden]{display:none}
 .cr-unlock img{width:34px;height:34px;image-rendering:pixelated}
@@ -724,10 +724,10 @@ footer .brand-owl{width:34px;height:34px}
 .cr-frame:has(.cr-dialog:not([hidden])) .cr-room{opacity:0}
 /* 3 skins sur une ligne + chouette en or */
 .cr-skins{flex-wrap:wrap}
-.cr-skin{min-width:calc(33% - 30px);padding:7px 4px;font-size:10.5px}
+.cr-skin{min-width:calc(25% - 24px);padding:7px 4px;font-size:10.5px}
 .cr-unlock.is-gold{background:rgba(242,193,78,.16);border-color:#F2C14E;color:#FFF1C9!important}
 /* skins : 3 cases (icône + nom dessous) */
-.cr-skins{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cr-skins{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .cr-skins-label{grid-column:1 / -1;margin:0 0 2px}
 .cr-skin{min-width:0;flex-direction:column;gap:4px;padding:8px 4px 7px;white-space:normal;text-align:center;line-height:1.2;font-size:10px}
 .cr-skin img{width:34px;height:34px}
