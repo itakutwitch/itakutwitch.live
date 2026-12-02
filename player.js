@@ -6,7 +6,8 @@
    le droit de diffuser sur un site.
    ========================================================= */
 const PLAYLIST = [
-  { title: 'Nuit de pixels', artist: 'Chiptune originale', src: 'ressources/musique/nuit-de-pixels.mp3' },
+  { title: 'Gleam Melody', artist: 'Glixel', src: 'ressources/musique/glixel-gleam-melody.mp3' },
+  { title: 'Silver Silvery', artist: 'Glixel', src: 'ressources/musique/glixel-silver-silvery.mp3' },
 ];
 
 (() => {
