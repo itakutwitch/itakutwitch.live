@@ -307,6 +307,8 @@
         if (y < ROWS - 1 && !solid(x, y + 1)) px(g, X, Y + T - 1, T, 1, pal.edge);
       } else if ('^v<>'.includes(ch)) {
         if (ch === '^') { for (let k = 0; k < 4; k++) { px(g, X + k * 4 + 1, Y + 9, 2, 1, pal.spike); px(g, X + k * 4 + 1, Y + 10, 2, 6, pal.spike2); px(g, X + k * 4, Y + 13, 4, 3, pal.spike2); } }
+        if (ch === '>') { for (let k = 0; k < 4; k++) { px(g, X, Y + k * 4, 3, 4, pal.spike2); px(g, X, Y + k * 4 + 1, 6, 2, pal.spike2); px(g, X + 6, Y + k * 4 + 1, 1, 2, pal.spike); } }
+        if (ch === '<') { for (let k = 0; k < 4; k++) { px(g, X + 13, Y + k * 4, 3, 4, pal.spike2); px(g, X + 10, Y + k * 4 + 1, 6, 2, pal.spike2); px(g, X + 9, Y + k * 4 + 1, 1, 2, pal.spike); } }
         if (ch === 'v') { for (let k = 0; k < 4; k++) { px(g, X + k * 4, Y, 4, 3, pal.spike2); px(g, X + k * 4 + 1, Y, 2, 6, pal.spike2); px(g, X + k * 4 + 1, Y + 6, 2, 1, pal.spike); } }
       }
     }
@@ -320,8 +322,12 @@
       if (c.state === 'gone') { for (let i = 0; i < T; i += 4) px(ctx, c.x * T + i, c.y * T, 2, 1, '#8FB3E855'); continue; }
       const j = c.state === 'shaking' ? Math.round(Math.sin(t * 90) * 1) : 0;
       const X = c.x * T + j, Y = c.y * T;
-      px(ctx, X, Y, T, 7, '#0B1018'); px(ctx, X + 1, Y + 1, T - 2, 5, '#B9935A'); px(ctx, X + 1, Y + 1, T - 2, 1, '#E8D6B0');
-      px(ctx, X + 5, Y + 2, 1, 3, '#7A5A33'); px(ctx, X + 11, Y + 3, 1, 3, '#7A5A33');
+      if (room.level === 2) { // nuage qui se dissipe
+        px(ctx, X, Y + 1, T, 6, '#8FB3E8'); px(ctx, X + 1, Y, T - 2, 6, '#E4EDFA'); px(ctx, X + 3, Y + 2, 3, 1, '#F2F4F7'); px(ctx, X + 9, Y + 3, 4, 1, '#C8DAF5');
+      } else {
+        px(ctx, X, Y, T, 7, '#0B1018'); px(ctx, X + 1, Y + 1, T - 2, 5, '#B9935A'); px(ctx, X + 1, Y + 1, T - 2, 1, '#E8D6B0');
+        px(ctx, X + 5, Y + 2, 1, 3, '#7A5A33'); px(ctx, X + 11, Y + 3, 1, 3, '#7A5A33');
+      }
     }
     // ressorts
     for (const s of room.springs) {
@@ -336,6 +342,12 @@
       if (c.timer > 0) { px(ctx, X - 1, Y - 5, 2, 1, '#8FB3E866'); px(ctx, X - 1, Y + 4, 2, 1, '#8FB3E866'); px(ctx, X - 5, Y, 1, 1, '#8FB3E866'); px(ctx, X + 4, Y, 1, 1, '#8FB3E866'); continue; }
       for (let r = -5; r <= 5; r++) { const w = 6 - Math.abs(r); px(ctx, X - w, Y + r, w * 2, 1, r < 0 ? '#F2A898' : '#D47A6A'); }
       px(ctx, X - 2, Y - 3, 2, 2, '#FFF2EE');
+    }
+    // porte de sortie des écrans du ciel
+    if (room.exitRows) {
+      const y0 = room.exitRows[0] * T, y1 = (room.exitRows[1] + 1) * T;
+      for (let y = y0; y < y1; y += 4) px(ctx, W - 3, y + (Math.floor(t * 8) % 2) * 2, 3, 2, '#D7E5FA');
+      px(ctx, W - 6, y0, 6, 2, '#D47A6A'); px(ctx, W - 6, y1 - 2, 6, 2, '#D47A6A');
     }
     // drapeau
     if (room.flag) {

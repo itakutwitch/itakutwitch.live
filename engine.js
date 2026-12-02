@@ -65,6 +65,21 @@
       r.set('o', 23, 7);
       r.set('P', 2, 11);
     }),
+    build('1·4', 0, false, r => { // Ronces : sauts muraux entre les troncs épineux
+      r.fill('#', 0, 0, 29, 0); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 0, 29, 2); r.fill('#', 29, 6, 29, 16);
+      r.fill('#', 0, 14, 29, 16); r.fill('^', 6, 13, 26, 13);
+      r.fill('#', 9, 4, 10, 12); r.fill('>', 11, 8, 11, 10);
+      r.fill('#', 15, 2, 16, 10); r.fill('<', 14, 2, 14, 4);
+      r.fill('#', 21, 5, 22, 12); r.fill('>', 23, 9, 23, 11);
+      r.fill('#', 26, 6, 29, 6);
+      r.set('P', 2, 13);
+    }),
+    build('1·5', 0, false, r => { // Tunnel : plafond d'épines, il faut un hyper
+      r.fill('#', 0, 0, 29, 7); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 12, 29, 16);
+      r.fill('v', 5, 8, 22, 8);
+      r.fill('#', 0, 12, 6, 16); r.fill('#', 19, 12, 29, 16);
+      r.set('P', 2, 11);
+    }),
     // ===== NIVEAU 2 · VIEUX CLOCHER =====
     build('2·1', 1, false, r => {
       r.fill('#', 0, 0, 29, 0); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 0, 29, 5);
@@ -88,6 +103,25 @@
       r.set('o', 11, 8); r.set('o', 16, 8); r.set('o', 21, 8);
       r.set('P', 2, 11);
     }),
+    build('2·4', 1, false, r => { // Descente : on dévale le clocher jusqu'à la porte en bas à droite
+      r.fill('#', 0, 0, 29, 0); r.fill('v', 6, 1, 20, 1); r.fill('#', 0, 0, 0, 16); r.fill('#', 29, 0, 29, 12);
+      r.fill('#', 0, 16, 29, 16); r.fill('^', 1, 15, 23, 15);
+      r.fill('#', 1, 3, 4, 3);
+      r.fill('c', 7, 6, 8, 6);
+      r.fill('#', 12, 8, 14, 8); r.set('^', 13, 7);
+      r.fill('c', 17, 10, 18, 10);
+      r.fill('#', 21, 12, 22, 12);
+      r.fill('#', 24, 15, 29, 16);
+      r.set('P', 2, 2);
+    }),
+    build('2·5', 1, false, r => { // Beffroi : montée entre deux murs piégés, sortie par le haut
+      r.fill('#', 0, 0, 29, 16); r.fill('.', 8, 1, 21, 15); r.fill('.', 13, 0, 16, 0);
+      r.fill('^', 13, 15, 21, 15);
+      r.fill('#', 9, 12, 12, 12); r.fill('#', 17, 9, 20, 9); r.fill('#', 10, 6, 13, 6);
+      r.fill('>', 8, 7, 8, 10); r.fill('<', 21, 3, 21, 7);
+      r.set('o', 17, 4);
+      r.set('P', 9, 15);
+    }),
     // ===== NIVEAU 3 · CIEL ÉTOILÉ =====
     build('3·1', 2, true, r => {
       r.fill('#', 0, 12, 4, 12);
@@ -105,7 +139,21 @@
       r.fill('#', 24, 5, 29, 5);
       r.set('P', 2, 13);
     }),
-    build('3·3', 2, true, r => {
+    build('3·3', 2, true, r => { // Vent stellaire : tunnel de nuages, enchaîner les hypers
+      r.fill('#', 0, 7, 29, 7); r.fill('v', 4, 8, 25, 8);
+      r.fill('#', 0, 12, 6, 12); r.fill('#', 15, 12, 16, 12); r.fill('#', 25, 12, 29, 12);
+      r.set('P', 2, 11);
+    }),
+    build('3·4', 2, true, r => { // Nuages fragiles : ressorts et nuages qui se dissipent
+      r.fill('#', 0, 10, 3, 10);
+      r.fill('c', 6, 11, 7, 11);
+      r.fill('#', 10, 13, 11, 13); r.set('S', 10, 12);
+      r.fill('c', 15, 5, 16, 5);
+      r.fill('#', 20, 9, 22, 9); r.set('S', 21, 8);
+      r.fill('#', 25, 3, 29, 3);
+      r.set('P', 1, 9);
+    }),
+    build('3·5', 2, true, r => {
       r.fill('#', 0, 13, 3, 13);
       r.set('o', 8, 10); r.set('o', 14, 8);
       r.fill('#', 9, 15, 15, 15); r.fill('^', 9, 14, 15, 14);
@@ -114,10 +162,13 @@
       r.set('P', 1, 12);
     }),
   ];
-  ROOMS[4].exitTop = true; // 2·2 : on sort par le haut du clocher
-  ROOMS[8].closedRight = true; // 3·3 : écran final, on ne sort qu'en touchant le drapeau
+  const byName = n => ROOMS.find(r => r.name === n);
+  byName('2·2').exitTop = true; byName('2·5').exitTop = true; // sorties par le haut du clocher
+  byName('3·5').closedRight = true; // écran final : on ne sort qu'en touchant le drapeau
+  // dans le ciel, pas de murs : la sortie est une « porte » au-dessus du dernier nuage
+  byName('3·1').exitRows = [3, 6]; byName('3·2').exitRows = [1, 4]; byName('3·3').exitRows = [8, 11]; byName('3·4').exitRows = [0, 2];
   const LEVELS = ['Forêt', 'Vieux clocher', 'Ciel étoilé'];
-  const SPLIT_AFTER = [2, 5, 8]; // index des écrans qui terminent un niveau
+  const SPLIT_AFTER = [0, 1, 2].map(l => ROOMS.map(r => r.level).lastIndexOf(l)); // dernier écran de chaque niveau
 
   // ---------- État d'un écran (cristaux, plateformes fragiles) ----------
   function roomState(room) {
@@ -141,7 +192,7 @@
   function crumbleAt(rs, tx, ty) { return rs.crumbles.find(c => c.x === tx && c.y === ty); }
   function solidTile(room, rs, tx, ty) {
     if (tx < 0) return true;
-    if (tx >= COLS) return !!room.closedRight;
+    if (tx >= COLS) { if (room.closedRight) return true; if (room.exitRows) return ty < room.exitRows[0] || ty > room.exitRows[1]; return false; }
     if (ty < 0 || ty >= ROWS) return false;
     const ch = room.grid[ty][tx];
     if (ch === '#') return true;
