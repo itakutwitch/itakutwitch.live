@@ -12,9 +12,16 @@
   ctx.imageSmoothingEnabled = false;
   const STORE_KEY = 'chouette-run-v2';
 
+  // ⚙️ Temps à battre pour débloquer l'effraie bleue (en secondes). 120 = 2:00.
+  const SKIN_UNLOCK_TIME = 120;
+
   // ---------- Images ----------
   const img = src => { const i = new Image(); i.src = src; return i; };
-  const owl = img('ressources/jeu/owl-17.png'), owlBlue = img('ressources/jeu/owl-17-nodash.png');
+  const SKINS = {
+    default: { name: 'Effraie', normal: img('ressources/jeu/owl-17.png'), nodash: img('ressources/jeu/owl-17-nodash.png') },
+    blue: { name: 'Effraie bleue', normal: img('ressources/jeu/owl-17-blue.png'), nodash: img('ressources/jeu/owl-17-blue-nodash.png') },
+  };
+  const skinOf = () => SKINS[save && save.unlocked.includes(save.skin) ? save.skin : 'default'];
 
   // ---------- Palettes par niveau ----------
   const PAL = [
@@ -59,14 +66,113 @@
     splits: [...document.querySelectorAll('.cr-split')],
     title: $('#cr-title'), done: $('#cr-done'), banner: $('#cr-banner'),
     doneTime: $('#cr-done-time'), doneMsg: $('#cr-done-msg'), copy: $('#cr-copy'), again: $('#cr-again'),
-    mute: $('#cr-mute'), reset: $('#cr-reset'),
+    mute: $('#cr-mute'), reset: $('#cr-reset'), unlock: $('#cr-unlock'),
   };
   const fmt = t => { if (t == null) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
   const fmtDelta = d => `${d < 0 ? '−' : '+'}${Math.abs(d) < 60 ? Math.abs(d).toFixed(2) : fmt(Math.abs(d))}`;
 
-  let save = { pb: null, golds: [null, null, null] };
-  try { save = Object.assign(save, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch {}
-  const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch {} };
+  // ---------- Profils (2 joueurs sur le même navigateur) ----------
+  const PROFILES_KEY = 'chouette-run-profiles';
+  const blankProfile = name => ({ name, pb: null, golds: [null, null, null], unlocked: ['default'], skin: 'default' });
+  let store = null;
+  try { store = JSON.parse(localStorage.getItem(PROFILES_KEY)); } catch {}
+  if (!store || !Array.isArray(store.profiles) || store.profiles.length !== 2) {
+    store = { active: 0, profiles: [blankProfile('Joueur 1'), blankProfile('Joueur 2')] };
+    // reprise de l'ancienne sauvegarde (avant les profils) dans le profil 1
+    try { const old = JSON.parse(localStorage.getItem(STORE_KEY)); if (old) Object.assign(store.profiles[0], { pb: old.pb || null, golds: old.golds || [null, null, null] }); } catch {}
+  }
+  store.profiles.forEach(pr => { if (!Array.isArray(pr.unlocked)) pr.unlocked = ['default']; if (!pr.skin) pr.skin = 'default'; });
+  let save = store.profiles[store.active];
+  const persist = () => { try { localStorage.setItem(PROFILES_KEY, JSON.stringify(store)); } catch {} };
+  persist();
+
+  const profBtns = [...document.querySelectorAll('.cr-profile')];
+  const renameBtn = document.querySelector('#cr-rename');
+  function renderProfiles() {
+    profBtns.forEach((b, i) => {
+      b.textContent = store.profiles[i].name;
+      b.classList.toggle('is-active', i === store.active);
+      b.setAttribute('aria-selected', String(i === store.active));
+    });
+  }
+  function switchProfile(i) {
+    if (i === store.active) return;
+    if (state === 'play' && !confirmSwitch()) return;
+    store.active = i; save = store.profiles[i]; persist();
+    renderProfiles(); reset(); canvas.focus();
+  }
+  // changer de profil en plein run abandonne le run en cours
+  let switchArmed = 0;
+  function confirmSwitch() {
+    if (Date.now() - switchArmed < 2500) return true;
+    switchArmed = Date.now(); showBanner('Run en cours : reclique pour changer de profil');
+    return false;
+  }
+  profBtns.forEach((b, i) => b.addEventListener('click', () => switchProfile(i)));
+  renameBtn.addEventListener('click', () => {
+    const btn = profBtns[store.active];
+    const input = document.createElement('input');
+    input.className = 'cr-profile-input'; input.maxLength = 14; input.value = store.profiles[store.active].name;
+    input.setAttribute('aria-label', 'Nom du profil');
+    btn.replaceWith(input); input.focus(); input.select();
+    let closed = false;
+    const done = (ok) => {
+      if (closed) return; closed = true;
+      if (ok) { const v = input.value.trim(); if (v) store.profiles[store.active].name = v; persist(); }
+      input.replaceWith(btn); renderProfiles(); canvas.focus();
+    };
+    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+    input.addEventListener('blur', () => done(true), { once: true });
+  });
+  renderProfiles();
+
+  // effacer les golds (meilleurs segments) du profil actif, avec confirmation
+  const clearBtn = document.querySelector('#cr-clear-golds');
+  let clearArmed = null;
+  const clearLabel = () => `Effacer les golds de ${save.name}`;
+  function disarmClear() { clearTimeout(clearArmed); clearArmed = null; clearBtn.classList.remove('is-armed'); clearBtn.textContent = clearLabel(); }
+  clearBtn.addEventListener('click', () => {
+    if (!save.golds.some(g => g != null)) { clearBtn.textContent = 'Aucun gold à effacer'; clearTimeout(clearArmed); clearArmed = setTimeout(disarmClear, 1600); return; }
+    if (!clearBtn.classList.contains('is-armed')) {
+      clearBtn.classList.add('is-armed'); clearBtn.textContent = 'Confirmer : effacer les golds ?';
+      clearTimeout(clearArmed); clearArmed = setTimeout(disarmClear, 3000); return;
+    }
+    save.golds = [null, null, null]; persist();
+    ui.splits.forEach(el => (el.dataset.gold = '0'));
+    disarmClear(); clearBtn.textContent = 'Golds effacés ✓';
+    clearArmed = setTimeout(disarmClear, 1600);
+    renderSplits(); canvas.focus();
+  });
+  const _renderProfiles = renderProfiles;
+  renderProfiles = function () { _renderProfiles(); if (!clearArmed) clearBtn.textContent = clearLabel(); };
+  renderProfiles();
+
+  // ---------- Skins ----------
+  const skinBtns = [...document.querySelectorAll('.cr-skin')];
+  const skinHint = document.querySelector('#cr-skin-hint');
+  function renderSkins() {
+    skinBtns.forEach(b => {
+      const k = b.dataset.skin, open = save.unlocked.includes(k);
+      b.classList.toggle('is-locked', !open);
+      b.classList.toggle('is-active', open && save.skin === k);
+      b.setAttribute('aria-pressed', String(open && save.skin === k));
+      b.title = open ? SKINS[k].name : `Verrouillé : finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")}`;
+    });
+    const dc = document.querySelector('#cr-dash-color');
+    if (dc) { const blue = skinOf() === SKINS.blue; dc.textContent = blue ? 'grise' : 'bleue'; dc.style.color = blue ? '#B9BEC8' : ''; }
+    skinHint.textContent = save.unlocked.includes('blue')
+      ? 'Effraie bleue débloquée ✓'
+      : `🔒 Finis le jeu en moins de ${fmt(SKIN_UNLOCK_TIME).replace(/\.00$/, "")} pour débloquer l'effraie bleue.`;
+  }
+  skinBtns.forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.skin;
+    if (!save.unlocked.includes(k)) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    save.skin = k; persist(); renderSkins(); canvas.focus();
+  }));
+  const _rp2 = renderProfiles;
+  renderProfiles = function () { _rp2(); renderSkins(); };
+  renderSkins();
+
 
   // ---------- Commandes ----------
   const held = { left: false, right: false, up: false, down: false, jump: false, dash: false };
@@ -140,7 +246,7 @@
   ui.mute.textContent = muted ? 'SON : OFF' : 'SON : ON';
   ui.mute.addEventListener('click', toggleMute);
   ui.copy.addEventListener('click', async () => {
-    const txt = `🦉 Chouette Run terminé en ${fmt(splits[2])} avec ${deaths} mort${deaths > 1 ? 's' : ''} ! À toi : https://itakutwitch.live/jeu.html`;
+    const txt = `🦉 ${save.name} a terminé Chouette Run en ${fmt(splits[2])} avec ${deaths} mort${deaths > 1 ? 's' : ''} ! À toi : https://itakutwitch.live/jeu.html`;
     try { await navigator.clipboard.writeText(txt); ui.copy.textContent = 'Copié ✓'; } catch { ui.copy.textContent = 'Copie impossible'; }
     setTimeout(() => (ui.copy.textContent = 'Copier mon temps'), 1800);
   });
@@ -218,6 +324,12 @@
     ui.doneMsg.textContent = (isPB
       ? (prev ? `Nouveau PB ! ${fmtDelta(total - prev)} sur l'ancien record.` : 'Premier run terminé : ton PB est posé !')
       : `${fmtDelta(total - save.pb.total)} sur ton PB (${fmt(save.pb.total)}).`) + ` · ${deaths} mort${deaths > 1 ? 's' : ''}`;
+    ui.unlock.hidden = true;
+    if (total < SKIN_UNLOCK_TIME && !save.unlocked.includes('blue')) {
+      save.unlocked.push('blue'); save.skin = 'blue'; persist(); renderSkins();
+      ui.unlock.hidden = false;
+      setTimeout(() => beep(1568, 2093, .25, 'triangle', .07), 700);
+    }
     ui.done.classList.toggle('is-pb', isPB);
     ui.done.hidden = false;
     burst(p.x + 5, p.y + 6, ['#D47A6A', '#D7E5FA', '#D9A35F', '#F2C14E'], 50, 220);
@@ -362,10 +474,10 @@
     if (deathTimer > 0) return;
     for (const tr of trail) {
       ctx.globalAlpha = tr.life / .22 * .5;
-      ctx.drawImage(owlBlue, Math.round(tr.x + P.w / 2 - 8.5), Math.round(tr.y + P.h - 17));
+      ctx.drawImage(skinOf().nodash, Math.round(tr.x + P.w / 2 - 8.5), Math.round(tr.y + P.h - 17));
     }
     ctx.globalAlpha = 1;
-    const sprite = p.dashes > 0 ? owl : owlBlue;
+    const sprite = p.dashes > 0 ? skinOf().normal : skinOf().nodash;
     const sw = Math.round(17 * (1 + squash)), sh = Math.round(17 * (1 - squash));
     const cx = Math.round(p.x + P.w / 2), by = Math.round(p.y + P.h);
     ctx.save(); ctx.translate(cx, by);

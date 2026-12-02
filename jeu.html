@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body class="page-jeu">
   <div class="bg-grid"></div>
@@ -71,7 +71,7 @@
               <li><kbd>Espace</kbd> / <kbd>C</kbd> sauter · contre un mur : saut mural</li>
               <li><kbd>X</kbd> / <kbd>Maj</kbd> dash, dans 8 directions avec les flèches</li>
             </ul>
-            <p>La chouette devient <b class="cr-blue">bleue</b> quand le dash est utilisé : touche le sol ou un <span class="cr-ring-ico">◆</span> cristal pour le recharger.</p>
+            <p>La chouette devient <b class="cr-blue" id="cr-dash-color">bleue</b> quand le dash est utilisé : touche le sol ou un <span class="cr-ring-ico">◆</span> cristal pour le recharger.</p>
           </div>
 
           <div class="cr-room" id="cr-room">1·1</div>
@@ -81,6 +81,7 @@
             <span class="cr-kicker"><i></i> RUN TERMINÉ</span>
             <strong id="cr-done-time">0:00.00</strong>
             <p id="cr-done-msg"></p>
+            <p class="cr-unlock" id="cr-unlock" hidden><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17"> Skin débloqué : <b>Effraie bleue</b> ! Elle est équipée.</p>
             <div class="cr-done-actions">
               <button class="btn primary" type="button" id="cr-again">Rejouer (R)</button>
               <button class="btn ghost" type="button" id="cr-copy">Copier mon temps</button>
@@ -102,6 +103,11 @@
         </div>
 
         <aside class="cr-splits" aria-label="Chrono et splits">
+          <div class="cr-profiles" role="tablist" aria-label="Profil">
+            <button type="button" class="cr-profile" role="tab">Joueur 1</button>
+            <button type="button" class="cr-profile" role="tab">Joueur 2</button>
+            <button type="button" class="cr-rename" id="cr-rename" aria-label="Renommer le profil actif" title="Renommer le profil">✎</button>
+          </div>
           <div class="cr-splits-head"><span class="cr-kicker"><i></i> SPLITS</span><span>PB</span></div>
           <div class="cr-split" data-gold="0"><span class="cr-split-name">1 · Forêt</span><span class="cr-split-delta"></span><span class="cr-split-time">—</span></div>
           <div class="cr-split" data-gold="0"><span class="cr-split-name">2 · Vieux clocher</span><span class="cr-split-delta"></span><span class="cr-split-time">—</span></div>
@@ -116,10 +122,17 @@
             <button class="cr-small" type="button" id="cr-reset">RESET (R)</button>
             <button class="cr-small" type="button" id="cr-mute" aria-pressed="false">SON : ON</button>
           </div>
+          <button class="cr-clear-golds" type="button" id="cr-clear-golds">Effacer les golds de ce profil</button>
+          <div class="cr-skins" aria-label="Skin de la chouette">
+            <span class="cr-skins-label">SKIN</span>
+            <button type="button" class="cr-skin" data-skin="default"><img src="ressources/jeu/owl-17.png" alt="" width="17" height="17">Effraie</button>
+            <button type="button" class="cr-skin" data-skin="blue"><img src="ressources/jeu/owl-17-blue.png" alt="" width="17" height="17">Effraie bleue<b class="cr-lock" aria-hidden="true">🔒</b></button>
+          </div>
+          <p class="cr-skin-hint" id="cr-skin-hint"></p>
         </aside>
       </div>
 
-      <p class="cr-note">Ton record, tes splits et tes meilleurs segments sont gardés dans ce navigateur. Fais une capture de ton temps et montre-le sur le stream !</p>
+      <p class="cr-note">Ton record, tes splits et tes meilleurs segments sont gardés dans ce navigateur, avec 2 profils pour jouer à deux sur le même ordi. Fais une capture de ton temps et montre-le sur le stream !</p>
     </section>
   </main>
 
@@ -129,9 +142,9 @@
     <a href="#">Retour en haut ↑</a>
   </footer>
 
-  <script src="script.js?v=11"></script>
-  <script src="engine.js?v=11"></script>
-  <script src="game.js?v=11"></script>
-  <script src="player.js?v=11"></script>
+  <script src="script.js?v=14"></script>
+  <script src="engine.js?v=14"></script>
+  <script src="game.js?v=14"></script>
+  <script src="player.js?v=14"></script>
 </body>
 </html>
