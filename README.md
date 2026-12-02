@@ -14,6 +14,7 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
   - Manette (Gamepad API) : stick gauche + croix, A/Y saut, X/B dash, Start recommencer, Select son ; vibrations ; type détecté (Xbox / PlayStation / Switch)
   - Commandes réattribuables par profil (bouton « ⚙ Commandes ») : 2 touches clavier + 2 boutons manette par action ; défauts dans `DEFAULT_CONTROLS` en haut de `game.js`
   - 🤫 Pièce secrète : faux mur à gauche du départ du 1·1 (tuile `f`), chrono en pause, dialogue avec `SECRET_NAME` / `SECRET_MESSAGE` en haut de `game.js` ; sprite `ressources/jeu/itaku-npc.png`, portrait `itaku-portrait.png`, chat noir endormi dans son panier (`drawCat` dans `game.js`)
+  - Skin secret « Chouette au ruban » (ruban rose) débloqué sous `SKIN_RIBBON_TIME` secondes (300 = 5:00)
   - Skin secret « Chouette en or » débloqué sous `SKIN_GOLD_TIME` secondes (30 = 0:30), réglage en haut de `game.js`
   - Techniques : super (dash → puis saut au sol) et hyper (dash ↘ puis saut au sol) ; réglages `superH`, `hyperMult`, `hyperJumpMult`, `superWindow` en haut d'`engine.js`
 - `style.css` : design responsive
@@ -29,5 +30,5 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - **Nouveau speedrun** : copier un bloc `<article class="run-card">` dans `speedrun.html`, image en `.webp` dans `ressources/speedruns/`.
 - **Ko-fi** : section `#soutenir` d'`index.html` (animation : `ressources/kofi.webp`) et liste `#reseaux`.
 - **Musique** : déposer les .mp3 dans `ressources/musique/` puis les ajouter dans la liste `PLAYLIST` en haut de `player.js` (titre, artiste, chemin). Uniquement de la musique que tu as le droit de diffuser. Playlist actuelle : Gleam Melody (Glixel).
-- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=25` dans les deux pages pour forcer le rechargement chez les visiteurs.
+- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=23` dans les deux pages pour forcer le rechargement chez les visiteurs.
 - **Nouveau cast** : copier un bloc `<article class="cast-card">` dans `speedrun.html`.
