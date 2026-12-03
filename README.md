@@ -29,7 +29,7 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - **Nouveau speedrun** : copier un bloc `<article class="run-card">` dans `speedrun.html`, image en `.webp` dans `ressources/speedruns/`.
 - **Ko-fi** : section `#soutenir` d'`index.html` (animation : `ressources/kofi.webp`) et liste `#reseaux`.
 - **Musique** : déposer les .mp3 dans `ressources/musique/` puis les ajouter dans la liste `PLAYLIST` en haut de `player.js` (titre, artiste, chemin). Uniquement de la musique que tu as le droit de diffuser. Playlist actuelle : Gleam Melody (Glixel).
-- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=28` dans les pages (index, speedrun, jeu) pour forcer le rechargement chez les visiteurs.
+- **Après une modif du CSS ou du JS** : augmenter le numéro `?v=29` dans les pages (index, speedrun, jeu) pour forcer le rechargement chez les visiteurs.
 - **Nouveau cast** : copier un bloc `<article class="cast-card">` dans `speedrun.html`.
 
 ## Classement en ligne (Supabase)
@@ -42,3 +42,8 @@ Direction artistique « Night Studio » : #0B1018, #365683, #8FB3E8, #D7E5FA, #D
 - Après une modif de `engine.js` : changer `VERSION`, lancer `node supabase/build.mjs`, puis redéployer.
 - Replays et fantômes : chaque ligne du classement a ▶ (regarder le run, avec pause, image par image et vitesse ×¼ à ×2) et 👻 (courir contre ce run en transparence). « Mon record » utilise le PB du profil, gardé dans le navigateur. Les touches sont rejouées par `engine.js` : un run n'est visible que dans la version du jeu où il a été fait.
 - Skin « Chemise d'iTaKu » (`owl-17-itaku*.png`) : offert par le PNJ de la pièce secrète (1·1) quand il a fini son message. Une fois débloqué, il est utilisable sur tous les runs, y compris au classement.
+
+## Mentions légales
+- `mentions-legales.html` : éditeur (site personnel non professionnel, anonymat via l'hébergeur), hébergement (GitHub Pages, Supabase), propriété intellectuelle, données personnelles (classement Twitch), cookies et stockage local, droits RGPD. Lien dans le pied de page de toutes les pages.
+- Le lecteur Twitch de l'accueil ne se charge qu'après un clic (il dépose des cookies Twitch) ; case « toujours l'afficher » mémorisée dans le navigateur.
+- À mettre à jour si le site change (nouvelle collecte de données, statistiques, nouveau service tiers…).

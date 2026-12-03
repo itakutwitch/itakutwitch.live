@@ -799,3 +799,30 @@ body.board-off .cr-auth,body.board-off .cr-board-list,body.board-off .cr-board-m
 @media(max-width:980px){.cr-ghost{grid-column:1 / -1}}
 @media(max-width:560px){.cr-board-act{width:26px;height:26px}.cr-replay-btns button{min-width:26px;padding:0 5px}}
 .cr-replay[hidden],.cr-ghost button[hidden]{display:none}
+
+/* ---------- Lecteur Twitch à la demande ---------- */
+.twitch-consent{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 40%,rgba(145,70,255,.18),transparent 65%)}
+.twitch-consent p{margin:0;color:var(--text-soft);font-size:14px;line-height:1.6}
+.twitch-consent label{font-size:12px;color:var(--text-soft);display:flex;align-items:center;gap:6px;cursor:pointer}
+.twitch-consent a{font-size:12px;color:var(--blue-500)}
+/* ---------- Mentions légales ---------- */
+.legal{max-width:860px;margin:auto;padding:150px 24px 100px}
+.legal h1{font-size:clamp(40px,6vw,64px);margin:18px 0 10px;line-height:1.05}
+.legal h1 span{display:block;color:var(--blue-500)}
+.legal-updated{color:var(--text-soft);font-size:13px;margin:0 0 28px}
+.legal-toc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:40px}
+.legal-toc a{padding:7px 12px;border-radius:999px;border:1px solid rgba(143,179,232,.2);font-size:13px;color:var(--text-soft);text-decoration:none}
+.legal-toc a:hover{border-color:var(--blue-500);color:var(--text)}
+.legal section{padding:34px 0;border-top:1px solid rgba(143,179,232,.12);scroll-margin-top:90px}
+.legal h2{font-size:24px;margin:0 0 14px}
+.legal h3{font-size:16px;margin:22px 0 8px;color:var(--blue-500)}
+.legal p,.legal li{color:var(--text-soft);line-height:1.8;font-size:15px}
+.legal ul{padding-left:20px;margin:8px 0}
+.legal li{margin:4px 0}
+.legal a{color:var(--blue-500)}
+.legal strong{color:var(--text)}
+.legal-card{display:grid;grid-template-columns:200px 1fr;gap:12px 20px;margin:18px 0 0;padding:20px;border-radius:14px;border:1px solid rgba(143,179,232,.16);background:rgba(143,179,232,.04)}
+.legal-card dt{font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--blue-700)}
+.legal-card dd{margin:0;color:var(--text-soft);line-height:1.7;font-size:14px}
+footer p a{color:inherit}
+@media(max-width:640px){.legal{padding-top:120px}.legal-card{grid-template-columns:1fr;gap:4px}.legal-card dd{margin-bottom:10px}}

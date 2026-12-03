@@ -39,3 +39,23 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
     reveal.observe(el);
   });
 }
+
+// Lecteur Twitch : chargé seulement après accord (il dépose des cookies Twitch)
+const twitchBox = document.querySelector('.twitch-player[data-src]');
+if (twitchBox) {
+  const KEY = 'itaku-twitch-embed';
+  const load = () => {
+    const f = document.createElement('iframe');
+    f.title = "Lecteur Twitch d'iTaKuTwitch";
+    f.src = twitchBox.dataset.src;
+    f.allowFullscreen = true;
+    twitchBox.replaceChildren(f);
+  };
+  let remembered = false;
+  try { remembered = localStorage.getItem(KEY) === '1'; } catch {}
+  if (remembered) load();
+  twitchBox.querySelector('[data-twitch-load]')?.addEventListener('click', () => {
+    if (twitchBox.querySelector('[data-twitch-remember]')?.checked) { try { localStorage.setItem(KEY, '1'); } catch {} }
+    load();
+  });
+}
