@@ -6,7 +6,7 @@
    le droit de diffuser sur un site.
    ========================================================= */
 const PLAYLIST = [
-  { title: 'Gleam Melody', artist: 'Glixel', src: 'ressources/musique/glixel-gleam-melody.mp3' },
+  { title: 'Gleam Melody', artist: 'Ecko Ongaku', src: 'ressources/musique/glixel-gleam-melody.mp3' },
 ];
 
 (() => {
